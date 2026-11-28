@@ -4,7 +4,7 @@ import { created, fail, withMessage } from '../../http/response';
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, extFor } from '../../requests/image';
 import { imageUrl } from '../../services/products';
 
-const PAGES = ['home', 'about', 'contact', 'site'] as const;
+const PAGES = ['home', 'about', 'contact', 'site', 'brand'] as const;
 
 function safeKey(page: string, key: string): string | null {
 	if (!(PAGES as readonly string[]).includes(page)) return null;

@@ -6,7 +6,7 @@ import type { Env } from '../http/middleware';
 import { fail, ok } from '../http/response';
 import type { UpsertPage } from '../requests/content';
 
-const PAGES = ['home', 'about', 'contact', 'site'] as const;
+const PAGES = ['home', 'about', 'contact', 'site', 'brand'] as const;
 
 export type SectionRow = typeof pageSections.$inferSelect;
 

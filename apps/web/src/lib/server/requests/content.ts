@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const contentPageSchema = z.enum(['home', 'about', 'contact', 'site']);
+export const contentPageSchema = z.enum(['home', 'about', 'contact', 'site', 'brand']);
 export const contentLocaleSchema = z.enum(['id', 'en']);
 
 const sectionSchema = z.object({
