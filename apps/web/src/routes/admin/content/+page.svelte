@@ -219,19 +219,24 @@
 		markDirty(r);
 	}
 
-	async function persistBrand(next: { logoUrl: string; faviconUrl: string }) {
+	async function persistBrand(key: 'logo_url' | 'favicon_url', url: string) {
 		const res = await adminSession.api('/api/admin/pages/brand', {
 			method: 'PUT',
 			body: JSON.stringify({
 				locale: 'id',
 				sections: [
-					{ key: 'brand.logo_url', heading: null, body: null, imageUrl: next.logoUrl || null, sort: 0 },
-					{ key: 'brand.favicon_url', heading: null, body: null, imageUrl: next.faviconUrl || null, sort: 1 }
+					{
+						key: `brand.${key}`,
+						heading: null,
+						body: null,
+						imageUrl: url || null,
+						sort: key === 'logo_url' ? 0 : 1
+					}
 				]
 			})
 		});
 		if (!res.ok) throw new Error('brand save failed');
-		brand = next;
+		brand = key === 'logo_url' ? { ...brand, logoUrl: url } : { ...brand, faviconUrl: url };
 	}
 
 	async function uploadBrand(kind: 'logo' | 'favicon', files: FileList | null) {
@@ -255,7 +260,7 @@
 				return;
 			}
 			const { url } = ((await res.json()) as { data: { url: string } }).data;
-			await persistBrand(kind === 'logo' ? { ...brand, logoUrl: url } : { ...brand, faviconUrl: url });
+			await persistBrand(kind === 'logo' ? 'logo_url' : 'favicon_url', url);
 			notice = t().admin.saved;
 		} catch {
 			error = t().admin.uploadFailed;
@@ -278,7 +283,7 @@
 					// best-effort: the row is cleared regardless
 				}
 			}
-			await persistBrand(kind === 'logo' ? { ...brand, logoUrl: '' } : { ...brand, faviconUrl: '' });
+			await persistBrand(kind === 'logo' ? 'logo_url' : 'favicon_url', '');
 			notice = t().admin.saved;
 		} catch {
 			error = t().admin.uploadFailed;
