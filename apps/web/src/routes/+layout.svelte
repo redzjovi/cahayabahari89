@@ -77,10 +77,18 @@
 		(data.sections as Record<string, { body?: string | null }>)?.['footer.tagline']?.body?.trim() || t().footer.tagline
 	);
 	const socialMenus = $derived((data.menus?.social ?? []) as { label: string; href: string; external: boolean }[]);
+
+	const DEFAULT_FAVICON = favicon;
+	const brandLogo = $derived((data.brand?.logoUrl ?? '').trim());
+	const faviconHref = $derived((data.brand?.faviconUrl ?? '').trim() || DEFAULT_FAVICON);
+	let logoFailed = $state(false);
+	$effect(() => {
+		if (brandLogo !== null) logoFailed = false;
+	});
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href={faviconHref} />
 	<link rel="alternate" hreflang="en" href={alternates.en} />
 	<link rel="alternate" hreflang="id" href={alternates.id} />
 	<link rel="alternate" hreflang="x-default" href={alternates.id} />
@@ -101,8 +109,17 @@
 			</svg>
 		</button>
 		<a href={localize('/', data.locale)} class="flex items-center gap-2 text-sm font-extrabold tracking-tight md:text-lg md:flex-1">
-			<FishMark cls="h-5 w-5 text-accent-strong md:h-7 md:w-7" />
-			Cahaya Bahari 89
+			{#if brandLogo && !logoFailed}
+				<img
+					src={brandLogo}
+					alt="Cahaya Bahari 89"
+					class="h-8 w-auto md:h-10 mix-blend-multiply"
+					onerror={() => (logoFailed = true)}
+				/>
+			{:else}
+				<FishMark cls="h-5 w-5 text-accent-strong md:h-7 md:w-7" />
+				Cahaya Bahari 89
+			{/if}
 		</a>
 		<div class="hidden items-center gap-5 text-sm font-semibold md:flex">
 			{#each headerMenus as m}
