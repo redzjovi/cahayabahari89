@@ -49,6 +49,8 @@
 	let saving = $state(false);
 	let error = $state('');
 	let notice = $state('');
+	let brand = $state<{ logoUrl: string; faviconUrl: string }>({ logoUrl: '', faviconUrl: '' });
+	let brandBusy = $state<'logo' | 'favicon' | null>(null);
 
 	const canView = $derived(adminSession.can('content.manage'));
 
@@ -96,13 +98,20 @@
 		error = '';
 		notice = '';
 		try {
-			const [idRes, enRes] = await Promise.all([
+			const [idRes, enRes, brandRes] = await Promise.all([
 				adminSession.api(`/api/pages/${activePage}?locale=id`),
-				adminSession.api(`/api/pages/${activePage}?locale=en`)
+				adminSession.api(`/api/pages/${activePage}?locale=en`),
+				adminSession.api('/api/pages/brand?locale=id')
 			]);
-			if (!idRes.ok || !enRes.ok) throw new Error('load');
+			if (!idRes.ok || !enRes.ok || !brandRes.ok) throw new Error('load');
 			const idSecs = ((await idRes.json()) as { data: { sections: Sec[] } }).data.sections;
 			const enSecs = ((await enRes.json()) as { data: { sections: Sec[] } }).data.sections;
+			const brandSecs = ((await brandRes.json()) as { data: { sections: Sec[] } }).data.sections;
+			const brandByKey = new Map(brandSecs.map((s) => [s.key, s]));
+			brand = {
+				logoUrl: brandByKey.get('brand.logo_url')?.imageUrl ?? '',
+				faviconUrl: brandByKey.get('brand.favicon_url')?.imageUrl ?? ''
+			};
 			rows = buildRows(idSecs, enSecs);
 		} catch {
 			error = t().admin.loadFail;
@@ -210,6 +219,74 @@
 		markDirty(r);
 	}
 
+	async function persistBrand(next: { logoUrl: string; faviconUrl: string }) {
+		const res = await adminSession.api('/api/admin/pages/brand', {
+			method: 'PUT',
+			body: JSON.stringify({
+				locale: 'id',
+				sections: [
+					{ key: 'brand.logo_url', heading: null, body: null, imageUrl: next.logoUrl || null, sort: 0 },
+					{ key: 'brand.favicon_url', heading: null, body: null, imageUrl: next.faviconUrl || null, sort: 1 }
+				]
+			})
+		});
+		if (!res.ok) throw new Error('brand save failed');
+		brand = next;
+	}
+
+	async function uploadBrand(kind: 'logo' | 'favicon', files: FileList | null) {
+		const file = files?.[0];
+		if (!file || brandBusy) return;
+		error = '';
+		brandBusy = kind;
+		try {
+			const form = new FormData();
+			form.set('page', 'brand');
+			form.set('key', kind === 'logo' ? 'logo_url' : 'favicon_url');
+			form.set('file', file);
+			const res = await fetch('/api/admin/content/images', {
+				method: 'POST',
+				headers: { authorization: adminSession.authHeader() },
+				body: form
+			});
+			if (!res.ok) {
+				const j = (await res.json().catch(() => ({}))) as { message?: string };
+				error = j.message || t().admin.uploadFailed;
+				return;
+			}
+			const { url } = ((await res.json()) as { data: { url: string } }).data;
+			await persistBrand(kind === 'logo' ? { ...brand, logoUrl: url } : { ...brand, faviconUrl: url });
+			notice = t().admin.saved;
+		} catch {
+			error = t().admin.uploadFailed;
+		} finally {
+			brandBusy = null;
+		}
+	}
+
+	async function removeBrand(kind: 'logo' | 'favicon') {
+		if (brandBusy) return;
+		error = '';
+		brandBusy = kind;
+		try {
+			const url = (kind === 'logo' ? brand.logoUrl : brand.faviconUrl).trim();
+			const key = url ? r2KeyFromUrl(url) : null;
+			if (key) {
+				try {
+					await adminSession.api(`/api/admin/content/images?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+				} catch {
+					// best-effort: the row is cleared regardless
+				}
+			}
+			await persistBrand(kind === 'logo' ? { ...brand, logoUrl: '' } : { ...brand, faviconUrl: '' });
+			notice = t().admin.saved;
+		} catch {
+			error = t().admin.uploadFailed;
+		} finally {
+			brandBusy = null;
+		}
+	}
+
 	async function save() {
 		if (saving) return;
 		error = '';
@@ -287,6 +364,66 @@
 				<span class="text-xs text-muted">{t().admin.fallbackNote}</span>
 			{/if}
 		</div>
+
+		{#if activePage === 'home'}
+			<div class="mt-6 rounded-card border border-line bg-surface p-5 shadow-card">
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<h2 class="text-sm font-bold">{t().admin.brandingTitle}</h2>
+					<p class="text-xs text-muted">{t().admin.brandingNote}</p>
+				</div>
+				<div class="mt-4 grid gap-4 md:grid-cols-2">
+					<div class="rounded-lg border border-line bg-bg p-4">
+						<h3 class="text-xs font-bold uppercase tracking-wide text-muted">{t().admin.logoLabel}</h3>
+						{#if brand.logoUrl}
+							<div class="mt-3 flex min-h-16 items-center rounded-lg border border-line bg-surface p-3">
+								<img src={brand.logoUrl} alt="Cahaya Bahari 89" class="h-10 w-auto mix-blend-multiply" />
+							</div>
+						{/if}
+						<div class="mt-3 flex flex-wrap items-center gap-2">
+							<label class="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-ink transition hover:brightness-110 {brandBusy === 'logo' ? 'opacity-60' : ''}">
+								{brandBusy === 'logo' ? t().admin.uploading : t().admin.uploadImages}
+								<input
+									type="file"
+									accept="image/jpeg,image/png,image/webp,image/avif"
+									disabled={brandBusy !== null}
+									onchange={(e) => uploadBrand('logo', (e.currentTarget as HTMLInputElement).files)}
+									class="hidden"
+								/>
+							</label>
+							{#if brand.logoUrl}
+								<button type="button" onclick={() => removeBrand('logo')} disabled={brandBusy !== null} class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand disabled:opacity-50">{t().admin.removeImage}</button>
+							{/if}
+						</div>
+						<p class="mt-2 text-xs text-muted">{t().admin.logoHint}</p>
+					</div>
+					<div class="rounded-lg border border-line bg-bg p-4">
+						<h3 class="text-xs font-bold uppercase tracking-wide text-muted">{t().admin.faviconLabel}</h3>
+						{#if brand.faviconUrl}
+							<div class="mt-3 flex min-h-16 items-end gap-4 rounded-lg border border-line bg-surface p-3">
+								<img src={brand.faviconUrl} alt="" class="h-16 w-16 rounded border border-line object-contain" />
+								<img src={brand.faviconUrl} alt="" class="h-4 w-4 object-contain" />
+							</div>
+						{/if}
+						<div class="mt-3 flex flex-wrap items-center gap-2">
+							<label class="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-ink transition hover:brightness-110 {brandBusy === 'favicon' ? 'opacity-60' : ''}">
+								{brandBusy === 'favicon' ? t().admin.uploading : t().admin.uploadImages}
+								<input
+									type="file"
+									accept="image/jpeg,image/png,image/webp,image/avif"
+									disabled={brandBusy !== null}
+									onchange={(e) => uploadBrand('favicon', (e.currentTarget as HTMLInputElement).files)}
+									class="hidden"
+								/>
+							</label>
+							{#if brand.faviconUrl}
+								<button type="button" onclick={() => removeBrand('favicon')} disabled={brandBusy !== null} class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand disabled:opacity-50">{t().admin.removeImage}</button>
+							{/if}
+						</div>
+						<p class="mt-2 text-xs text-muted">{t().admin.faviconHint}</p>
+					</div>
+				</div>
+			</div>
+		{/if}
 
 		{#if loading}
 			<p class="mt-6 text-muted">…</p>

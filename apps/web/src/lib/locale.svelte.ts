@@ -291,7 +291,13 @@ const en = {
 		viewPage: 'View page',
 		addRow: 'Add row',
 		imageUrl: 'Image URL',
-		yearCol: 'Year'
+		yearCol: 'Year',
+		brandingTitle: 'Branding',
+		brandingNote: 'Logo and favicon apply to both languages and save immediately.',
+		logoLabel: 'Logo',
+		faviconLabel: 'Favicon',
+		logoHint: 'Full lockup. Transparent PNG/SVG is best; a white background is blended away.',
+		faviconHint: 'Square PNG, 512×512 recommended.'
 	}
 };
 
@@ -586,7 +592,13 @@ const id: Dict = {
 		viewPage: 'Lihat halaman',
 		addRow: 'Tambah baris',
 		imageUrl: 'URL gambar',
-		yearCol: 'Tahun'
+		yearCol: 'Tahun',
+		brandingTitle: 'Branding',
+		brandingNote: 'Logo dan favicon berlaku untuk kedua bahasa dan langsung tersimpan.',
+		logoLabel: 'Logo',
+		faviconLabel: 'Favicon',
+		logoHint: 'Logo utuh. PNG/SVG transparan paling baik; latar putih otomatis menyatu.',
+		faviconHint: 'PNG persegi, disarankan 512×512.'
 	}
 };
 
