@@ -186,7 +186,7 @@
 				<FishMark cls="h-5 w-5 text-accent md:h-6 md:w-6" />
 				Cahaya Bahari 89
 			</span>
-			<p class="mt-3 text-xs opacity-80 md:text-sm">{footerTagline}</p>
+			<p class="mt-3 whitespace-pre-line text-xs opacity-80 md:text-sm">{footerTagline}</p>
 		</div>
 		<div>
 			<h4 class="text-xs font-bold uppercase tracking-[0.14em] opacity-70 md:text-sm">{t().footer.follow}</h4>

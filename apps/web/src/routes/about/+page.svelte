@@ -33,14 +33,14 @@
 
 <svelte:head>
 	<title>{locale.current === 'id' ? 'Tentang Kami' : 'About Us'} — Cahaya Bahari 89</title>
-	<meta name="description" content={cx('about.story', storyFallback).slice(0, 150)} />
+	<meta name="description" content={cx('about.story', storyFallback).replace(/\s+/g, ' ').slice(0, 150)} />
 </svelte:head>
 
 <section data-section="our-story" class="content-wrap pt-8 pb-6">
 	<SectionHead eyebrow={t().nav.about} title={cx('about.title', t().about.title)} />
 	<div class="mt-6 grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
 		<div use:reveal class="space-y-4 leading-relaxed text-muted">
-			<p>{cx('about.story', storyFallback)}</p>
+			<p class="whitespace-pre-line">{cx('about.story', storyFallback)}</p>
 		</div>
 		{#if storyImg}
 			<img src={storyImg} alt="Our team and facility" class="aspect-[4/3] w-full rounded-card border border-line object-cover" loading="lazy" />

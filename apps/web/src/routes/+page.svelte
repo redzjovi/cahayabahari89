@@ -34,7 +34,7 @@
 		<h1 class="mt-4 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
 			<span class="hero-gradient">{cx('hero.title', heroTitleFallback)}</span>
 		</h1>
-		<p class="mt-4 max-w-xl text-lg leading-relaxed text-muted">{cx('hero.sub', t().hero.sub)}</p>
+		<p class="mt-4 max-w-xl whitespace-pre-line text-lg leading-relaxed text-muted">{cx('hero.sub', t().hero.sub)}</p>
 		<div class="mt-6 flex flex-wrap gap-3">
 			<a href={localize('/products', locale.current)} class="rounded-full bg-brand px-4 py-2 font-bold text-brand-ink transition hover:brightness-110">{t().hero.ctaProducts}</a>
 			<a href={localize('/contact', locale.current)} class="rounded-full border border-line bg-surface px-4 py-2 font-bold transition hover:border-brand hover:text-brand">{heroCta}</a>
@@ -70,7 +70,7 @@
 <section data-section="cta" class="content-wrap pb-4">
 	<div use:reveal class="rounded-card bg-brand px-6 py-8 text-center text-brand-ink shadow-card sm:px-10">
 		<h2 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">{cx('cta.title', t().cta.title)}</h2>
-		<p class="mx-auto mt-3 max-w-xl opacity-80">{cx('cta.sub', t().cta.sub)}</p>
+		<p class="mx-auto mt-3 max-w-xl whitespace-pre-line opacity-80">{cx('cta.sub', t().cta.sub)}</p>
 		<a href={localize('/contact', locale.current)} class="mt-5 inline-block rounded-full bg-accent px-4 py-2 font-bold text-accent-ink transition hover:brightness-110">{cx('cta.button', t().cta.button)}</a>
 	</div>
 </section>

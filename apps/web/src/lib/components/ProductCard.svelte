@@ -41,7 +41,7 @@
 		<h3 class="font-display text-sm font-bold leading-snug group-hover:text-brand md:text-lg">{product.name}</h3>
 		<p class="text-sm font-extrabold text-accent-strong md:text-lg">Rp {idr(product.price)}</p>
 		{#if product.description}
-			<p class="line-clamp-2 text-sm text-muted">{product.description}</p>
+			<p class="line-clamp-2 whitespace-pre-line text-sm text-muted">{product.description}</p>
 		{/if}
 		<button onclick={addToCart} class="mt-2 rounded-full bg-brand px-4 py-2 font-bold text-brand-ink text-sm transition hover:brightness-110 {justAdded ? 'animate-pop' : ''}">
 			{t().cart.addToCart}

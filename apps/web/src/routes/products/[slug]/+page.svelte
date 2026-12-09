@@ -136,7 +136,7 @@
 			{/if}
 			<h1 class="mt-3 font-display text-2xl font-bold tracking-tight md:text-3xl">{p.name}</h1>
 			<p class="mt-2 font-display text-base font-bold text-brand md:text-xl">Rp {idr(p.price)}</p>
-			<p class="mt-4 leading-relaxed text-muted">{p.description ?? t().detail.noDesc}</p>
+			<p class="mt-4 whitespace-pre-line leading-relaxed text-muted">{p.description ?? t().detail.noDesc}</p>
 
 			<div class="mt-5 flex items-center gap-3">
 				<div class="flex items-center gap-1 rounded-full border border-line">
