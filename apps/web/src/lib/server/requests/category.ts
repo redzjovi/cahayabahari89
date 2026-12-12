@@ -18,7 +18,8 @@ export const updateCategorySchema = z.object({
 export type UpdateCategory = z.infer<typeof updateCategorySchema>;
 
 export const categoriesFilterSchema = z.object({
-	q: z.string().max(100).optional(),
+	slug: z.string().max(100).optional(),
+	name: z.string().max(100).optional(),
 	status: z.enum(['active', 'draft', 'all']).default('all')
 });
 export type CategoriesFilter = z.infer<typeof categoriesFilterSchema>;

@@ -11,12 +11,13 @@ import type { CategoriesFilter, StoreCategory, UpdateCategory } from '../../requ
  * sorts incl. product count. Public list stays active-only without counts. */
 export async function index(c: Context<Env>) {
 	const { page, limit } = c.req.valid('query' as never) as { page: number; limit: number };
-	const { q, status, sort } = c.req.valid('query' as never) as CategoriesFilter & {
+	const { slug, name, status, sort } = c.req.valid('query' as never) as CategoriesFilter & {
 		sort: 'name_asc' | 'name_desc' | 'slug_asc' | 'slug_desc' | 'status_asc' | 'status_desc' | 'products_asc' | 'products_desc';
 	};
 	const db = createDb(c.env.DB);
 	const where = [];
-	if (q?.trim()) where.push(like(categories.name, `%${q.trim()}%`));
+	if (slug?.trim()) where.push(like(categories.slug, `%${slug.trim()}%`));
+	if (name?.trim()) where.push(like(categories.name, `%${name.trim()}%`));
 	if (status !== 'all') where.push(eq(categories.status, status));
 	const count = sql<number>`count(${products.id})`;
 	const total = (await db.select({ count: sql<number>`count(*)` }).from(categories).where(where.length ? sql.join(where, sql` AND `) : undefined).get())?.count ?? 0;

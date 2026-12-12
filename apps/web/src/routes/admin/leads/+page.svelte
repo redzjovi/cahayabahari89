@@ -23,6 +23,8 @@
 	}
 	let fName = $state('');
 	let fEmail = $state('');
+	let fNameDebounced = $state('');
+	let fEmailDebounced = $state('');
 	let sortKey = $state<SortKey>('created');
 	let sortDir = $state<'asc' | 'desc'>('desc');
 	let currentPage = $state(1);
@@ -30,7 +32,7 @@
 	let authed = $state(false);
 	const canView = $derived(adminSession.can('leads.read'));
 	const queryClient = useQueryClient();
-	const params = $derived({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fName.trim(), email: fEmail.trim() });
+	const params = $derived({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fNameDebounced, email: fEmailDebounced });
 	const leadsQuery = createQuery(() => ({
 		queryKey: qk.leads(params),
 		enabled: authed && canView,
@@ -59,9 +61,9 @@
 		adminSession.init();
 		if (adminSession.user) authed = true;
 		else authed = await adminSession.refresh();
-		if (!authed) return; const n=readStringParam('name'); if(n) fName=n; const e=readStringParam('email'); if(e) fEmail=e; const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
-	async function applyFilters(){ currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
-	function resetFilters(){ fName=''; fEmail=''; void applyFilters(); }
+		if (!authed) return; const n=readStringParam('name'); if(n) fName=n; const e=readStringParam('email'); if(e) fEmail=e; fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	async function applyFilters(){ if(fDebounce){ clearTimeout(fDebounce); fDebounce=null; } fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fNameDebounced, email:fEmailDebounced })); }
+	function resetFilters(){ fName=''; fEmail=''; fNameDebounced=''; fEmailDebounced=''; void applyFilters(); }
 	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' { if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
 	function sortLabel(key: SortKey, col: string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
@@ -71,7 +73,7 @@
 	async function setPage(p: number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(buildSearch({ page:currentPage, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
 	async function setPageSize(s: number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
 	let fDebounce: ReturnType<typeof setTimeout> | null = null;
-	function onFilterInput(){ if(fDebounce) clearTimeout(fDebounce); fDebounce=setTimeout(()=>void applyFilters(),300); }
+	function onFilterInput(){ if(fDebounce) clearTimeout(fDebounce); fDebounce=setTimeout(()=>void applyFilters(),1000); }
 </script>
 
 <svelte:head><title>{t().admin.leads} — Admin</title></svelte:head>

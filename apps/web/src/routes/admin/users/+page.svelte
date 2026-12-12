@@ -29,6 +29,8 @@
 
 	let fEmail = $state('');
 	let fName = $state('');
+	let fEmailDebounced = $state('');
+	let fNameDebounced = $state('');
 	let fStatus = $state<'all' | 'active' | 'suspended'>('all');
 	let sortKey = $state<SortKey>('created');
 	let sortDir = $state<'asc' | 'desc'>('desc');
@@ -110,6 +112,8 @@
 		if (emailParam) fEmail = emailParam;
 		const nameParam = readStringParam('name');
 		if (nameParam) fName = nameParam;
+		fEmailDebounced = fEmail.trim();
+		fNameDebounced = fName.trim();
 		const statusParam = readStringParam('status', [...USERS_STATUS_VALUES]);
 		fStatus = (statusParam as 'active' | 'suspended') ?? 'all';
 		const sortParam = readStringParam('sort');
@@ -123,13 +127,18 @@
 	});
 
 	async function applyFilters() {
+		if (fDebounce) { clearTimeout(fDebounce); fDebounce = null; }
+		fEmailDebounced = fEmail.trim();
+		fNameDebounced = fName.trim();
 		currentPage = 1;
-		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmailDebounced, name: fNameDebounced, status: fStatus }));
 	}
 
 	function resetFilters() {
 		fEmail = '';
 		fName = '';
+		fEmailDebounced = '';
+		fNameDebounced = '';
 		fStatus = 'all';
 		void applyFilters();
 	}
@@ -192,7 +201,7 @@
 	let fDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onFilterInput() {
 		if (fDebounce) clearTimeout(fDebounce);
-		fDebounce = setTimeout(() => void applyFilters(), 300);
+		fDebounce = setTimeout(() => void applyFilters(), 1000);
 	}
 </script>
 

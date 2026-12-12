@@ -252,7 +252,7 @@
 	let textDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onTextInput() {
 		if (textDebounce) clearTimeout(textDebounce);
-		textDebounce = setTimeout(() => applyFilters(true, true), 300);
+		textDebounce = setTimeout(() => applyFilters(true, true), 1000);
 	}
 
 	let pfDebounce: ReturnType<typeof setTimeout> | null = null;

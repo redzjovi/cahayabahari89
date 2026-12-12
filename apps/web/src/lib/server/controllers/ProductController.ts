@@ -9,7 +9,7 @@ import { imageUrl } from '../services/products';
 
 /** Public product list with filter/pagination (showcase). */
 export async function list(c: Context<Env>) {
-	const { q, cat, minPrice, maxPrice, sort, status, page, limit } = c.req.valid('query' as never) as ProductsQuery;
+	const { q, name, sku, cat, minPrice, maxPrice, sort, status, page, limit } = c.req.valid('query' as never) as ProductsQuery;
 	if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
 		return fail(c, 400, 'minPrice must not exceed maxPrice');
 	}
@@ -20,6 +20,8 @@ export async function list(c: Context<Env>) {
 	// Draft categories hide their products from the public list.
 	where.push(sql`${products.categoryId} IS NULL OR ${products.categoryId} NOT IN (SELECT ${categories.id} FROM ${categories} WHERE ${categories.status} = 'draft')`);
 	if (q) where.push(like(products.name, `%${q}%`));
+	if (name) where.push(like(products.name, `%${name}%`));
+	if (sku) where.push(like(products.sku, `%${sku}%`));
 	if (cat) {
 		// resolve cat slug -> id (draft categories resolve to empty)
 		const catRow = await db

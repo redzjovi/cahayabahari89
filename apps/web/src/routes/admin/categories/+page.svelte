@@ -14,7 +14,10 @@
 
 	let notice = $state('');
 	let confirming: string | null = $state(null);
-	let q = $state('');
+	let fSlug = $state('');
+	let fName = $state('');
+	let fSlugDebounced = $state('');
+	let fNameDebounced = $state('');
 	let fStatus = $state('all');
 	let errorMsg = $state('');
 
@@ -48,7 +51,8 @@
 			page: currentPage,
 			limit: pageSize,
 			sort: currentSortApi(),
-			q: q.trim(),
+			slug: fSlugDebounced,
+			name: fNameDebounced,
 			status: fStatus
 		});
 	}
@@ -62,7 +66,8 @@
 		page: currentPage,
 		limit: pageSize,
 		sort: currentSortApi(),
-		q: q.trim(),
+		slug: fSlugDebounced,
+		name: fNameDebounced,
 		status: fStatus
 	});
 
@@ -77,7 +82,8 @@
 			p.set('page', String(params.page));
 			p.set('limit', String(params.limit));
 			p.set('sort', params.sort as string);
-			if (params.q) p.set('q', params.q as string);
+			if (params.slug) p.set('slug', params.slug as string);
+			if (params.name) p.set('name', params.name as string);
 			if (params.status !== 'all') p.set('status', params.status as string);
 			return fetchJson<{ data: CatRow[]; meta: { total: number } }>(`/api/admin/categories?${p.toString()}`, { signal });
 		}
@@ -90,12 +96,12 @@
 	const isFetching = $derived(categoriesQuery.isFetching);
 	const queryError = $derived(categoriesQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
-	const activeFilterCount = $derived((q.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
 
 	$effect(() => {
 		if (!categoriesQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
 			currentPage = 1;
-			syncUrl(buildSearch({ page: 1, limit: pageSize, sort: currentSortApi(), q: q.trim(), status: fStatus }));
+			syncUrl(buildSearch({ page: 1, limit: pageSize, sort: currentSortApi(), slug: fSlugDebounced, name: fNameDebounced, status: fStatus }));
 		}
 	});
 
@@ -110,7 +116,8 @@
 					p.set('page', String(next.page));
 					p.set('limit', String(next.limit));
 					p.set('sort', next.sort as string);
-					if (next.q) p.set('q', next.q as string);
+					if (next.slug) p.set('slug', next.slug as string);
+					if (next.name) p.set('name', next.name as string);
 					if (next.status !== 'all') p.set('status', next.status as string);
 					return fetchJson<{ data: CatRow[]; meta: { total: number } }>(`/api/admin/categories?${p.toString()}`, { signal });
 				}
@@ -123,8 +130,12 @@
 		if (adminSession.user) authed = true;
 		else authed = await adminSession.refresh();
 		if (!authed) return;
-		const qParam = readStringParam('q');
-		if (qParam) q = qParam;
+		const slugParam = readStringParam('slug');
+		if (slugParam) fSlug = slugParam;
+		const nameParam = readStringParam('name');
+		if (nameParam) fName = nameParam;
+		fSlugDebounced = fSlug.trim();
+		fNameDebounced = fName.trim();
 		const statusParam = readStringParam('status', ['active', 'draft']);
 		if (statusParam) fStatus = statusParam;
 		const sortParam = readStringParam('sort');
@@ -204,20 +215,26 @@
 	}
 
 	function applyFilters() {
+		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
+		fSlugDebounced = fSlug.trim();
+		fNameDebounced = fName.trim();
 		currentPage = 1;
 		syncUrl(currentSearchHref());
 	}
 
 	function resetFilters() {
-		q = '';
+		fSlug = '';
+		fName = '';
+		fSlugDebounced = '';
+		fNameDebounced = '';
 		fStatus = 'all';
 		applyFilters();
 	}
 
-	let qDebounce: ReturnType<typeof setTimeout> | null = null;
+	let textDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput() {
-		if (qDebounce) clearTimeout(qDebounce);
-		qDebounce = setTimeout(() => void applyFilters(), 300);
+		if (textDebounce) clearTimeout(textDebounce);
+		textDebounce = setTimeout(() => void applyFilters(), 1000);
 	}
 </script>
 
@@ -240,8 +257,12 @@
 	{:else}
 		<AdminFilters activeCount={activeFilterCount} columns={3} onReset={resetFilters}>
 			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.roleSlug}</span>
+				<input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.roleSlug} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.categoryName}</span>
-				<input bind:value={q} oninput={onSearchInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
+				<input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.categoryName} class="h-9 w-full rounded-lg border px-3 text-sm" />
 			</label>
 			<label class="w-full min-w-0">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.statusCol}</span>

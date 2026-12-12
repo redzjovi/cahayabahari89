@@ -6,6 +6,8 @@ export const productSortSchema = z
 
 export const productsQuerySchema = z.object({
 	q: z.string().optional(),
+	name: z.string().optional(),
+	sku: z.string().optional(),
 	cat: z.string().optional(),
 	minPrice: z.coerce.number().int().min(0).optional(),
 	maxPrice: z.coerce.number().int().min(0).optional(),

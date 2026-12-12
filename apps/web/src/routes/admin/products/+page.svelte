@@ -21,7 +21,10 @@
 
 	let errorMsg = $state('');
 	let notice = $state('');
-	let q = $state('');
+	let fName = $state('');
+	let fSku = $state('');
+	let fNameDebounced = $state('');
+	let fSkuDebounced = $state('');
 	let fCat = $state('');
 	let fStatus = $state('all');
 	let confirming: string | null = $state(null);
@@ -58,7 +61,8 @@
 			page: currentPage,
 			limit: pageSize,
 			sort: currentSortApi(),
-			q: q.trim(),
+			name: fNameDebounced,
+			sku: fSkuDebounced,
 			cat: fCat,
 			status: fStatus
 		});
@@ -70,7 +74,8 @@
 		page: currentPage,
 		limit: pageSize,
 		sort: currentSortApi(),
-		q: q.trim(),
+		name: fNameDebounced,
+		sku: fSkuDebounced,
 		cat: fCat,
 		status: fStatus
 	});
@@ -86,7 +91,8 @@
 			p.set('page', String(params.page));
 			p.set('limit', String(params.limit));
 			p.set('sort', params.sort as string);
-			if (params.q) p.set('q', params.q as string);
+			if (params.name) p.set('name', params.name as string);
+			if (params.sku) p.set('sku', params.sku as string);
 			if (params.cat) p.set('cat', params.cat as string);
 			if (params.status !== 'all') p.set('status', params.status as string);
 			// products are public endpoint but reuse adminFetch for consistent auth header
@@ -110,7 +116,7 @@
 	const isFetching = $derived(productsQuery.isFetching || catsQuery.isFetching);
 	const queryError = $derived(productsQuery.error || catsQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
-	const activeFilterCount = $derived((q.trim() ? 1 : 0) + (fCat ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fSku.trim() ? 1 : 0) + (fCat ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
 
 	$effect(() => {
 		if (!productsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
@@ -130,7 +136,8 @@
 					p.set('page', String(next.page));
 					p.set('limit', String(next.limit));
 					p.set('sort', next.sort as string);
-					if (next.q) p.set('q', next.q as string);
+					if (next.name) p.set('name', next.name as string);
+					if (next.sku) p.set('sku', next.sku as string);
 					if (next.cat) p.set('cat', next.cat as string);
 					if (next.status !== 'all') p.set('status', next.status as string);
 					return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
@@ -144,8 +151,12 @@
 		if (adminSession.user) authed = true;
 		else authed = await adminSession.refresh();
 		if (!authed) return;
-		const qParam = readStringParam('q');
-		if (qParam) q = qParam;
+		const nameParam = readStringParam('name');
+		if (nameParam) fName = nameParam;
+		const skuParam = readStringParam('sku');
+		if (skuParam) fSku = skuParam;
+		fNameDebounced = fName.trim();
+		fSkuDebounced = fSku.trim();
 		const catParam = readStringParam('cat');
 		if (catParam) fCat = catParam;
 		const statusParam = readStringParam('status', ['active', 'draft']);
@@ -245,21 +256,27 @@
 	}
 
 	async function applyFilters() {
+		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
+		fNameDebounced = fName.trim();
+		fSkuDebounced = fSku.trim();
 		currentPage = 1;
 		await gotoSamePage(currentSearchHref());
 	}
 
 	function resetFilters() {
-		q = '';
+		fName = '';
+		fSku = '';
+		fNameDebounced = '';
+		fSkuDebounced = '';
 		fCat = '';
 		fStatus = 'all';
 		void applyFilters();
 	}
 
-	let qDebounce: ReturnType<typeof setTimeout> | null = null;
+	let textDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput() {
-		if (qDebounce) clearTimeout(qDebounce);
-		qDebounce = setTimeout(() => void applyFilters(), 300);
+		if (textDebounce) clearTimeout(textDebounce);
+		textDebounce = setTimeout(() => void applyFilters(), 1000);
 	}
 </script>
 
@@ -282,8 +299,12 @@
 	{:else}
 		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
 			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.searchNameSku}</span>
-				<input bind:value={q} oninput={onSearchInput} placeholder={t().admin.searchNameSku} class="h-9 w-full rounded-lg border px-3 text-sm" />
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.productName}</span>
+				<input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.productName} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.sku}</span>
+				<input bind:value={fSku} oninput={onSearchInput} placeholder={t().admin.sku} class="h-9 w-full rounded-lg border px-3 text-sm" />
 			</label>
 			<label class="w-full min-w-0">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.categoryCol}</span>

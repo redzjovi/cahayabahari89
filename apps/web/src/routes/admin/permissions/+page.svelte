@@ -23,12 +23,14 @@
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 	let fSlug = $state('');
 	let fName = $state('');
+	let fSlugDebounced = $state('');
+	let fNameDebounced = $state('');
 	let authed = $state(false);
 	const canView = $derived(adminSession.can('roles.manage'));
 	function currentSortApi(){ const m=SORT_API[sortKey]; return sortDir==='asc'?m.asc:m.desc; }
-	function currentSearchHref(){ return buildSearch({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlug.trim(), name: fName.trim() }); }
+	function currentSearchHref(){ return buildSearch({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlugDebounced, name: fNameDebounced }); }
 	const queryClient=useQueryClient();
-	const params=$derived({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlug.trim(), name: fName.trim() });
+	const params=$derived({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlugDebounced, name: fNameDebounced });
 	const permsQuery=createQuery(()=>({ queryKey: qk.perms(params), enabled: authed&&canView, placeholderData: keepPreviousData, staleTime: 45_000, queryFn: async ({signal})=>{ const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit)); p.set('sort',params.sort as string); if(params.slug) p.set('slug',params.slug); if(params.name) p.set('name',params.name); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}));
 	const items=$derived(permsQuery.data?.data??[]);
 	const total=$derived(permsQuery.data?.meta.total??0);
@@ -38,13 +40,13 @@
 	const queryError=$derived(permsQuery.error? t().admin.loadFail:'');
 	const displayError=$derived(errorMsg||queryError);
 	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0));
-	function applyFilters(){ currentPage=1; void gotoSamePage(currentSearchHref()); }
+	function applyFilters(){ if(qDebounce){ clearTimeout(qDebounce); qDebounce=null; } fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); currentPage=1; void gotoSamePage(currentSearchHref()); }
 	let qDebounce: ReturnType<typeof setTimeout> | null = null;
-	function onSearchInput(){ if(qDebounce) clearTimeout(qDebounce); qDebounce=setTimeout(()=>applyFilters(),300); }
-	function resetFilters(){ fSlug=''; fName=''; currentPage=1; void gotoSamePage(currentSearchHref()); }
+	function onSearchInput(){ if(qDebounce) clearTimeout(qDebounce); qDebounce=setTimeout(()=>applyFilters(),1000); }
+	function resetFilters(){ fSlug=''; fName=''; fSlugDebounced=''; fNameDebounced=''; currentPage=1; void gotoSamePage(currentSearchHref()); }
 	$effect(()=>{ if(!permsQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(currentSearchHref()); }});
 	$effect(()=>{ if(currentPage<pageCount && authed&&canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey: qk.perms(next), staleTime:45_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.slug) p.set('slug',next.slug as string); if(next.name) p.set('name',next.name as string); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}); }});
-	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; const sp=readStringParam('slug'); if(sp) fSlug=sp; const np=readStringParam('name'); if(np) fName=np; const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; const sp=readStringParam('slug'); if(sp) fSlug=sp; const np=readStringParam('name'); if(np) fName=np; fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
 	function apiError(json: unknown){ const j=json as {message?:string;errors?:Record<string,string|string[]>}; const e=j.message??Object.values(j.errors??{}).flat().join(' ')??''; if(e.includes('already exists')) return t().admin.duplicate; if(e.includes('assigned')) return t().admin.roleDeleteBlocked; return e||t().admin.loadFail; }
 	async function remove(slug:string){ errorMsg=''; notice=''; try{ const res=await adminSession.api(`/api/admin/permissions/${slug}`,{method:'DELETE'}); if(!res.ok){ errorMsg=apiError(await res.json()); confirming=null; return;} notice=t().admin.saved; confirming=null; queryClient.invalidateQueries({queryKey:['admin','perms']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); }catch{ errorMsg=t().admin.loadFail; } }
 	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; void (async()=>{ await gotoSamePage(currentSearchHref()); })(); }
