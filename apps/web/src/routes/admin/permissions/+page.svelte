@@ -21,14 +21,15 @@
 	let sortDir = $state<'asc' | 'desc'>('asc');
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
-	let q = $state('');
+	let fSlug = $state('');
+	let fName = $state('');
 	let authed = $state(false);
 	const canView = $derived(adminSession.can('roles.manage'));
 	function currentSortApi(){ const m=SORT_API[sortKey]; return sortDir==='asc'?m.asc:m.desc; }
-	function currentSearchHref(){ return buildSearch({ page: currentPage, limit: pageSize, sort: currentSortApi(), q: q.trim() }); }
+	function currentSearchHref(){ return buildSearch({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlug.trim(), name: fName.trim() }); }
 	const queryClient=useQueryClient();
-	const params=$derived({ page: currentPage, limit: pageSize, sort: currentSortApi(), q: q.trim() });
-	const permsQuery=createQuery(()=>({ queryKey: qk.perms(params), enabled: authed&&canView, placeholderData: keepPreviousData, staleTime: 45_000, queryFn: async ({signal})=>{ const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit)); p.set('sort',params.sort as string); if(params.q) p.set('q',params.q); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}));
+	const params=$derived({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlug.trim(), name: fName.trim() });
+	const permsQuery=createQuery(()=>({ queryKey: qk.perms(params), enabled: authed&&canView, placeholderData: keepPreviousData, staleTime: 45_000, queryFn: async ({signal})=>{ const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit)); p.set('sort',params.sort as string); if(params.slug) p.set('slug',params.slug); if(params.name) p.set('name',params.name); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}));
 	const items=$derived(permsQuery.data?.data??[]);
 	const total=$derived(permsQuery.data?.meta.total??0);
 	const pageCount=$derived(Math.max(1,Math.ceil(total/pageSize)));
@@ -36,14 +37,14 @@
 	const isFetching=$derived(permsQuery.isFetching);
 	const queryError=$derived(permsQuery.error? t().admin.loadFail:'');
 	const displayError=$derived(errorMsg||queryError);
-	const activeFilterCount = $derived(q.trim() ? 1 : 0);
+	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0));
 	function applyFilters(){ currentPage=1; void gotoSamePage(currentSearchHref()); }
 	let qDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput(){ if(qDebounce) clearTimeout(qDebounce); qDebounce=setTimeout(()=>applyFilters(),300); }
-	function resetFilters(){ q=''; currentPage=1; void gotoSamePage(currentSearchHref()); }
+	function resetFilters(){ fSlug=''; fName=''; currentPage=1; void gotoSamePage(currentSearchHref()); }
 	$effect(()=>{ if(!permsQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(currentSearchHref()); }});
-	$effect(()=>{ if(currentPage<pageCount && authed&&canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey: qk.perms(next), staleTime:45_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.q) p.set('q',next.q as string); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}); }});
-	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; const qp=readStringParam('q'); if(qp) q=qp; const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	$effect(()=>{ if(currentPage<pageCount && authed&&canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey: qk.perms(next), staleTime:45_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.slug) p.set('slug',next.slug as string); if(next.name) p.set('name',next.name as string); return fetchJson<{data:PermRow[];meta:{total:number}}>(`/api/admin/permissions?${p.toString()}`,{signal}); }}); }});
+	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; const sp=readStringParam('slug'); if(sp) fSlug=sp; const np=readStringParam('name'); if(np) fName=np; const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
 	function apiError(json: unknown){ const j=json as {message?:string;errors?:Record<string,string|string[]>}; const e=j.message??Object.values(j.errors??{}).flat().join(' ')??''; if(e.includes('already exists')) return t().admin.duplicate; if(e.includes('assigned')) return t().admin.roleDeleteBlocked; return e||t().admin.loadFail; }
 	async function remove(slug:string){ errorMsg=''; notice=''; try{ const res=await adminSession.api(`/api/admin/permissions/${slug}`,{method:'DELETE'}); if(!res.ok){ errorMsg=apiError(await res.json()); confirming=null; return;} notice=t().admin.saved; confirming=null; queryClient.invalidateQueries({queryKey:['admin','perms']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); }catch{ errorMsg=t().admin.loadFail; } }
 	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; void (async()=>{ await gotoSamePage(currentSearchHref()); })(); }
@@ -65,10 +66,14 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={2} onReset={resetFilters}>
+		<AdminFilters activeCount={activeFilterCount} columns={3} onReset={resetFilters}>
 			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.searchPermission}</span>
-				<input bind:value={q} oninput={onSearchInput} placeholder={t().admin.searchPermission} class="h-9 w-full rounded-lg border px-3 text-sm" />
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.permissionSlug}</span>
+				<input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.permissionSlug} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.permissionName}</span>
+				<input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.permissionName} class="h-9 w-full rounded-lg border px-3 text-sm" />
 			</label>
 		</AdminFilters>
 		{#if loading}

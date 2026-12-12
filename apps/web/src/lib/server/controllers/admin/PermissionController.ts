@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { and, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { createDb } from '../../db';
 import { permissions, rolePermissions } from '../../db/schema';
 import type { Env } from '../../http/middleware';
@@ -8,16 +8,18 @@ import type { StorePermission, UpdatePermission } from '../../requests/permissio
 
 /** Permissions (full CRUD; slugs immutable once created — code enforces them). */
 export async function index(c: Context<Env>) {
-	const { sort, q, page, limit } = c.req.valid('query' as never) as {
+	const { sort, slug, name, page, limit } = c.req.valid('query' as never) as {
 		sort: 'slug_asc' | 'slug_desc' | 'name_asc' | 'name_desc';
-		q?: string;
+		slug?: string;
+		name?: string;
 		page: number;
 		limit: number;
 	};
 	const db = createDb(c.env.DB);
-	const where = q
-		? or(like(permissions.slug, `%${q}%`), like(permissions.name, `%${q}%`))
-		: undefined;
+	const conditions = [];
+	if (slug) conditions.push(like(permissions.slug, `%${slug}%`));
+	if (name) conditions.push(like(permissions.name, `%${name}%`));
+	const where = conditions.length ? and(...conditions) : undefined;
 	const orderBy =
 		sort === 'slug_asc'
 			? permissions.slug

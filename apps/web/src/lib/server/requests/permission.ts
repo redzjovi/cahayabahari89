@@ -5,7 +5,8 @@ export const permissionsSortSchema = z.enum(['slug_asc', 'slug_desc', 'name_asc'
 
 export const permissionsQuerySchema = paginationQuerySchema.extend({
 	sort: permissionsSortSchema,
-	q: z.string().trim().optional()
+	slug: z.string().trim().optional(),
+	name: z.string().trim().optional()
 });
 
 export const storePermissionSchema = z.object({ slug: slugRule, name: z.string().min(2).max(100) });
