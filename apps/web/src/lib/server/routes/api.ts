@@ -13,7 +13,7 @@ import { upsertPageSchema } from '../requests/content';
 import { storeRoleSchema, updateRoleSchema } from '../requests/role';
 import { permissionsSortSchema, storePermissionSchema, updatePermissionSchema } from '../requests/permission';
 import { loginSchema, updateProfileSchema, changePasswordSchema } from '../requests/auth';
-import { publicReviewsQuerySchema, reviewsQuerySchema, storeReviewSchema, updateReviewSchema } from '../requests/review';
+import { publicReviewsQuerySchema, reviewsQuerySchema, storeReviewSchema, updateReviewSchema, bulkReviewSchema } from '../requests/review';
 import { show as health } from '../controllers/HealthController';
 import { serve as serveImage } from '../controllers/ImageController';
 import { list as listCategories } from '../controllers/CategoryController';
@@ -65,7 +65,7 @@ api.get(
 	AdminReview.index
 );
 api.get('/admin/reviews/:id', auth, need('reviews.read'), AdminReview.show);
-
+api.post('/admin/reviews/bulk', auth, need('reviews.write'), zValidator('json', bulkReviewSchema, validationHook), AdminReview.bulkSave);
 api.post('/admin/reviews', auth, need('reviews.write'), zValidator('json', storeReviewSchema, validationHook), AdminReview.store);
 api.patch('/admin/reviews/:id', auth, need('reviews.write'), zValidator('json', updateReviewSchema, validationHook), AdminReview.update);
 api.delete('/admin/reviews/:id', auth, need('reviews.write'), AdminReview.destroy);

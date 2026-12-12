@@ -90,6 +90,17 @@ export const updateReviewSchema = z.object({
 });
 export type UpdateReview = z.infer<typeof updateReviewSchema>;
 
+export const bulkReviewSchema = z
+	.object({
+		create: z.array(storeReviewSchema).max(200).default([]),
+		update: z.array(z.object({ id: z.number().int().positive(), patch: updateReviewSchema })).max(200).default([]),
+		delete: z.array(z.number().int().positive()).max(200).default([])
+	})
+	.refine((value) => value.create.length + value.update.length + value.delete.length > 0, {
+		message: 'no changes'
+	});
+export type BulkReview = z.infer<typeof bulkReviewSchema>;
+
 export const reviewSortSchema = z.preprocess(
 	emptyToUndefined,
 	z
@@ -131,11 +142,12 @@ export const reviewsQuerySchema = paginationQuerySchema.extend({
 	status: z.preprocess(emptyToUndefined, z.enum(['all', 'draft', 'approved']).default('all')),
 	source: csvList(reviewSourceSchema),
 	rating: csvList(z.coerce.number().int().min(1).max(5)),
-	productId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+	productId: csvList(z.coerce.number().int().positive()),
 	author: z.string().trim().optional(),
 	body: z.string().trim().optional(),
 	from: dateQueryRule,
 	to: dateQueryRule,
-	sort: reviewSortSchema
+	sort: reviewSortSchema,
+	limit: z.coerce.number().int().min(1).max(200).default(10)
 });
 export type ReviewsQuery = z.infer<typeof reviewsQuerySchema>;

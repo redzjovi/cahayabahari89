@@ -412,7 +412,10 @@
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h1 class="font-display text-3xl font-bold">{t().admin.reviewsTitle}</h1>
 		{#if canWrite}
-			<a href={localize('/admin/reviews/new', locale.current)} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">{t().admin.newReview}</a>
+			<div class="flex flex-wrap items-center gap-2">
+				<a href={localize('/admin/reviews/bulk', locale.current)} class="rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-brand">{t().admin.bulkTitle}</a>
+				<a href={localize('/admin/reviews/new', locale.current)} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">{t().admin.newReview}</a>
+			</div>
 		{/if}
 	</div>
 

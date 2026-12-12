@@ -62,9 +62,9 @@ First-time setup already done: `pnpm approve-builds --all` (esbuild/workerd post
 | POST | `/api/auth/logout` | revokes session token |
 | GET | `/api/auth/me` | session user + roles + permissions |
 | POST | `/api/admin/products` | Bearer session, needs `products.write` |
-| GET | `/api/admin/reviews` `?status=&source=&rating=&productId=&author=&body=&from=&to=&sort=&page=&limit=` | Bearer session, needs `reviews.read`; `source`/`rating` are comma-separated lists |
+| GET | `/api/admin/reviews` `?status=&source=&rating=&productId=&author=&body=&from=&to=&sort=&page=&limit=` | Bearer session, needs `reviews.read`; `source`/`rating`/`productId` are comma-separated lists |
 | POST | `/api/admin/reviews` | Bearer session, needs `reviews.write` |
-
+| POST | `/api/admin/reviews/bulk` `{create[],update[],delete[]}` | Bearer session, needs `reviews.write`; one D1 batch |
 | GET/PATCH/DELETE | `/api/admin/reviews/:id` | Bearer session, needs `reviews.read` / `reviews.write` |
 | GET | `/api/admin/leads` | Bearer session, needs `leads.read` |
 | POST | `/api/admin/images` | multipart `slug` + `files[]` (jpeg/png/webp/avif, ≤5 MB each), needs `images.write` |
@@ -113,6 +113,8 @@ Marketplace reviews are labelled and link back to the source — no scraping,
 no iframe. The storefront list filters by 1–5 stars and paginates 10 per page
 (`?reviews_rating=&reviews_page=`); the rating summary stays global.
 Review dates accept `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`.
+`/admin/reviews/bulk` loads reviews grouped by product (multi-product filter)
+and saves create/update/delete in one batch.
 Public list + rating summary: `GET /api/products/:slug/reviews`.
 
 ## Product images (R2 + custom domain)

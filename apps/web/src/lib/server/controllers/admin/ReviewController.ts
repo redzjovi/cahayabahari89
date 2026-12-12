@@ -4,7 +4,7 @@ import { createDb } from '../../db';
 import { products, reviews } from '../../db/schema';
 import type { Env } from '../../http/middleware';
 import { created, fail, ok, paginated, withMessage } from '../../http/response';
-import type { ReviewsQuery, StoreReview, UpdateReview } from '../../requests/review';
+import type { ReviewsQuery, StoreReview, UpdateReview, BulkReview } from '../../requests/review';
 
 /** Admin list reviews (RBAC: reviews.read). */
 export async function index(c: Context<Env>) {
@@ -18,7 +18,7 @@ export async function index(c: Context<Env>) {
 	if (status !== 'all') where.push(eq(reviews.status, status));
 	if (source?.length) where.push(inArray(reviews.source, source));
 	if (rating?.length) where.push(inArray(reviews.rating, rating));
-	if (productId) where.push(eq(reviews.productId, productId));
+	if (productId?.length) where.push(inArray(reviews.productId, productId));
 	if (author) where.push(like(reviews.authorName, `%${author}%`));
 	if (body) where.push(like(reviews.body, `%${body}%`));
 	// Date filter follows the day shown in the table, even when reviewedAt has a time.
@@ -180,4 +180,60 @@ export async function destroy(c: Context<Env>) {
 	if (!existing) return fail(c, 404, 'not found');
 	await db.delete(reviews).where(eq(reviews.id, id));
 	return withMessage(c, 'Review deleted');
+}
+
+/** Admin bulk save: create + update + delete in one D1 batch (RBAC: reviews.write). */
+export async function bulkSave(c: Context<Env>) {
+	const { create, update, delete: remove } = c.req.valid('json' as never) as BulkReview;
+	const db = createDb(c.env.DB);
+
+	const productIds = [...new Set(create.map((r) => r.productId))];
+	if (productIds.length) {
+		const found = await db.select({ id: products.id }).from(products).where(inArray(products.id, productIds)).all();
+		const known = new Set(found.map((p) => p.id));
+		const missing = productIds.filter((id) => !known.has(id));
+		if (missing.length) {
+			return fail(c, 422, 'validation failed', { errors: { productId: [`unknown product: ${missing.join(', ')}`] } });
+		}
+	}
+
+	const ids = [...new Set([...update.map((u) => u.id), ...remove])];
+	if (ids.length) {
+		const found = await db.select({ id: reviews.id }).from(reviews).where(inArray(reviews.id, ids)).all();
+		const known = new Set(found.map((r) => r.id));
+		const missing = ids.filter((id) => !known.has(id));
+		if (missing.length) {
+			return fail(c, 422, 'validation failed', { errors: { id: [`unknown review: ${missing.join(', ')}`] } });
+		}
+	}
+
+	const statements = [
+		...create.map((r) =>
+			db.insert(reviews).values({
+				productId: r.productId,
+				authorName: r.authorName,
+				rating: r.rating,
+				body: r.body,
+				locale: r.locale,
+				source: r.source,
+				sourceUrl: r.source === 'manual' ? null : (r.sourceUrl ?? null),
+				reviewedAt: r.reviewedAt ?? null,
+				status: r.status
+			})
+		),
+		...update.map((u) =>
+			db
+				.update(reviews)
+				.set({
+					...u.patch,
+					...(u.patch.source === 'manual' ? { sourceUrl: null } : {}),
+					updatedAt: sql`(datetime('now'))`
+				})
+				.where(eq(reviews.id, u.id))
+		),
+		...remove.map((id) => db.delete(reviews).where(eq(reviews.id, id)))
+	];
+
+	await db.batch(statements as never);
+	return ok(c, { created: create.length, updated: update.length, deleted: remove.length }, 'Reviews saved');
 }
