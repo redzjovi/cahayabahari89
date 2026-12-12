@@ -74,11 +74,21 @@
 	let notice = $state('');
 	let confirming = $state<number | null>(null);
 	let busyId = $state<number | null>(null);
+	let filtersOpen = $state(false);
 
 	const pageSize = 20;
 	const canView = $derived(adminSession.can('reviews.read'));
 	const canWrite = $derived(adminSession.can('reviews.write'));
 	const dateInvalid = $derived(!!from && !!to && from > to);
+	const activeFilterCount = $derived(
+		(productFilterId ? 1 : 0) +
+			sources.length +
+			ratings.length +
+			(author.trim() ? 1 : 0) +
+			(bodyText.trim() ? 1 : 0) +
+			(from || to ? 1 : 0) +
+			(status !== 'all' ? 1 : 0)
+	);
 	const queryClient = useQueryClient();
 
 	const ratingOptions = $derived([5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n}★` })));
@@ -427,16 +437,28 @@
 	{:else}
 		<!-- Filters -->
 		<div class="mt-6 rounded-card border border-line bg-surface p-3 shadow-card">
-			<div class="flex flex-wrap items-end gap-3">
-				<div class="relative w-full sm:w-64">
+			<div class="flex items-center justify-between gap-2">
+				<span class="text-[11px] font-bold uppercase tracking-wider text-muted">{t().katalog.filters}</span>
+				<button
+					type="button"
+					onclick={() => (filtersOpen = !filtersOpen)}
+					aria-expanded={filtersOpen}
+					class="rounded-full border border-line px-3 py-1.5 text-xs font-bold lg:hidden"
+				>
+					{t().katalog.filters} ({activeFilterCount})
+				</button>
+			</div>
+
+			<div class="mt-3 {filtersOpen ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-2 lg:grid lg:grid-cols-4">
+				<div class="relative w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewProduct}</span>
 					{#if productFilterId}
-						<div class="flex items-center gap-1.5 rounded-lg border border-line bg-band px-3 py-2 text-sm">
+						<div class="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-band px-3 text-sm">
 							<span class="min-w-0 flex-1 truncate font-semibold">{productFilterLabel || `#${productFilterId}`}</span>
 							<button type="button" onclick={clearProductFilter} aria-label={t().admin.cancel} class="shrink-0 text-muted hover:text-ink">×</button>
 						</div>
 					{:else}
-						<input bind:value={pfQuery} oninput={onProductFilterInput} placeholder={t().admin.reviewProductSearch} class="w-full rounded-lg border px-3 py-2 text-sm" />
+						<input bind:value={pfQuery} oninput={onProductFilterInput} placeholder={t().admin.reviewProductSearch} class="h-9 w-full rounded-lg border px-3 text-sm" />
 						{#if pfSearching}
 							<p class="mt-1 px-2 text-xs text-muted">…</p>
 						{:else if pfResults.length}
@@ -449,7 +471,7 @@
 					{/if}
 				</div>
 
-				<div class="w-full sm:w-44">
+				<div class="w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewSource}</span>
 					<MultiCombobox
 						options={sourceOptions}
@@ -462,19 +484,12 @@
 					/>
 				</div>
 
-				<label class="w-full sm:w-56">
+				<label class="w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewAuthor}</span>
-					<input bind:value={author} oninput={onTextInput} placeholder={t().admin.reviewAuthor} class="w-full rounded-lg border px-3 py-2 text-sm" />
+					<input bind:value={author} oninput={onTextInput} placeholder={t().admin.reviewAuthor} class="h-9 w-full rounded-lg border px-3 text-sm" />
 				</label>
 
-				<label class="w-full sm:min-w-48 sm:flex-1">
-					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewBody}</span>
-					<input bind:value={bodyText} oninput={onTextInput} placeholder={t().admin.reviewBody} class="w-full rounded-lg border px-3 py-2 text-sm" />
-				</label>
-			</div>
-
-			<div class="mt-3 flex flex-wrap items-end gap-3">
-				<div class="w-full sm:w-44">
+				<div class="w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewRating}</span>
 					<MultiCombobox
 						options={ratingOptions}
@@ -487,7 +502,12 @@
 					/>
 				</div>
 
-				<div class="w-full sm:w-64">
+				<label class="w-full min-w-0">
+					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewBody}</span>
+					<input bind:value={bodyText} oninput={onTextInput} placeholder={t().admin.reviewBody} class="h-9 w-full rounded-lg border px-3 text-sm" />
+				</label>
+
+				<div class="w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewedAt}</span>
 					<DateRangePicker
 						{from}
@@ -497,17 +517,28 @@
 					/>
 				</div>
 
-				<label class="w-full sm:w-36">
+				<label class="w-full min-w-0">
 					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewStatus}</span>
-					<select bind:value={status} onchange={() => applyFilters()} class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm font-bold">
+					<select bind:value={status} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold">
 						<option value="all">{t().admin.statusAll}</option>
 						<option value="draft">{t().admin.draft}</option>
 						<option value="approved">{t().admin.approved}</option>
 					</select>
 				</label>
 
-				<button type="button" onclick={resetFilters} class="ml-auto rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-brand">{t().admin.resetFilters}</button>
+				<div class="flex w-full min-w-0 items-end">
+					<button type="button" onclick={resetFilters} disabled={activeFilterCount === 0} class="h-9 w-full rounded-lg border border-line px-3 text-sm font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.resetFilters}</button>
+				</div>
 			</div>
+
+			{#if !loading}
+				<p class="mt-2 text-xs text-muted">
+					<b class="text-ink">{total}</b> {t().detail.reviews}
+					{#if activeFilterCount}
+						· {activeFilterCount} {t().admin.activeFilters}
+					{/if}
+				</p>
+			{/if}
 
 			{#if dateInvalid}
 				<p class="mt-2 text-xs font-semibold text-red-500">{t().admin.dateRangeInvalid}</p>
