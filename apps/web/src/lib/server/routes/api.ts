@@ -13,10 +13,12 @@ import { upsertPageSchema } from '../requests/content';
 import { storeRoleSchema, updateRoleSchema } from '../requests/role';
 import { permissionsSortSchema, storePermissionSchema, updatePermissionSchema } from '../requests/permission';
 import { loginSchema, updateProfileSchema, changePasswordSchema } from '../requests/auth';
+import { publicReviewsQuerySchema, reviewsQuerySchema, storeReviewSchema, updateReviewSchema } from '../requests/review';
 import { show as health } from '../controllers/HealthController';
 import { serve as serveImage } from '../controllers/ImageController';
 import { list as listCategories } from '../controllers/CategoryController';
 import { list as listProducts, show as showProduct } from '../controllers/ProductController';
+import { listForProduct as listProductReviews } from '../controllers/ReviewController';
 import { list as listMenus } from '../controllers/MenuController';
 import { show as showPage } from '../controllers/ContentController';
 import * as AdminMenu from '../controllers/MenuController';
@@ -25,6 +27,7 @@ import * as AdminContent from '../controllers/ContentController';
 import * as AdminContentImage from '../controllers/admin/ContentImageController';
 import { store as storeContact } from '../controllers/ContactController';
 import * as AdminProduct from '../controllers/admin/ProductController';
+import * as AdminReview from '../controllers/admin/ReviewController';
 import * as AdminCategory from '../controllers/admin/CategoryController';
 import * as AdminLead from '../controllers/admin/LeadController';
 import * as AdminImage from '../controllers/admin/ImageController';
@@ -43,6 +46,7 @@ api.get('/images/:key{.+$}', serveImage);
 api.get('/categories', zValidator('query', paginationQuerySchema.extend({ sort: categoriesSortSchema }), validationHook), listCategories);
 api.get('/products', zValidator('query', productsQuerySchema, validationHook), listProducts);
 api.get('/products/:slug', showProduct);
+api.get('/products/:slug/reviews', zValidator('query', publicReviewsQuerySchema, validationHook), listProductReviews);
 api.post('/contact', zValidator('json', contactSchema, validationHook), storeContact);
 api.get('/menus', listMenus);
 api.get('/pages/:page', showPage);
@@ -51,6 +55,20 @@ api.get('/pages/:page', showPage);
 api.post('/admin/products', auth, need('products.write'), zValidator('json', storeProductSchema, validationHook), AdminProduct.store);
 api.patch('/admin/products/:slug', auth, need('products.write'), zValidator('json', updateProductSchema, validationHook), AdminProduct.update);
 api.delete('/admin/products/:slug', auth, need('products.write'), AdminProduct.destroy);
+
+// ── Admin: reviews (RBAC: reviews.read / reviews.write) ──
+api.get(
+	'/admin/reviews',
+	auth,
+	need('reviews.read'),
+	zValidator('query', reviewsQuerySchema, validationHook),
+	AdminReview.index
+);
+api.get('/admin/reviews/:id', auth, need('reviews.read'), AdminReview.show);
+
+api.post('/admin/reviews', auth, need('reviews.write'), zValidator('json', storeReviewSchema, validationHook), AdminReview.store);
+api.patch('/admin/reviews/:id', auth, need('reviews.write'), zValidator('json', updateReviewSchema, validationHook), AdminReview.update);
+api.delete('/admin/reviews/:id', auth, need('reviews.write'), AdminReview.destroy);
 
 // ── Admin: categories (RBAC: categories.write) ──
 api.get(

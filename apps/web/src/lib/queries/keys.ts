@@ -7,6 +7,7 @@ export const qk = {
 	productsPublic: (p: Record<string, unknown>) => ['products', p] as const,
 	users: (p: Record<string, unknown>) => ['admin', 'users', p] as const,
 	leads: (p: Record<string, unknown>) => ['admin', 'leads', p] as const,
+	reviews: (p: Record<string, unknown>) => ['admin', 'reviews', p] as const,
 	menus: (p: Record<string, unknown>) => ['admin', 'menus', p] as const,
 	roles: (p: Record<string, unknown>) => ['admin', 'roles', p] as const,
 	perms: (p: Record<string, unknown>) => ['admin', 'perms', p] as const,

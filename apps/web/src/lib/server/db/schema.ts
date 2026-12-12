@@ -62,6 +62,31 @@ export const productSlugRedirects = sqliteTable(
 	(table) => [index('product_slug_redirects_product_idx').on(table.productId)]
 );
 
+/** Product reviews. Admin-curated in phase 1 (source = marketplace or manual). */
+export const reviews = sqliteTable(
+	'reviews',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		productId: integer('product_id')
+			.notNull()
+			.references(() => products.id, { onDelete: 'cascade' }),
+		authorName: text('author_name').notNull(),
+		rating: integer('rating').notNull(), // 1..5
+		body: text('body').notNull(),
+		locale: text('locale').notNull().default('id'), // id | en
+		source: text('source').notNull().default('manual'), // manual | shopee | tokopedia
+		sourceUrl: text('source_url'),
+		reviewedAt: text('reviewed_at'), // YYYY-MM-DD (original review date)
+		status: text('status').notNull().default('draft'), // draft | approved
+		createdAt: text('created_at').default(sql`(datetime('now'))`),
+		updatedAt: text('updated_at').default(sql`(datetime('now'))`)
+	},
+	(table) => [
+		index('reviews_product_status_idx').on(table.productId, table.status),
+		index('reviews_status_idx').on(table.status)
+	]
+);
+
 /** Curated home picks (ordered). Product delete cascades the pick away. */
 export const featuredProducts = sqliteTable('featured_products', {
 	productId: integer('product_id')

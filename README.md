@@ -56,11 +56,16 @@ First-time setup already done: `pnpm approve-builds --all` (esbuild/workerd post
 | GET | `/api/categories` | list categories |
 | GET | `/api/products?q=&cat=&page=&limit=` | showcase list, paginated (default 12, max 50) |
 | GET | `/api/products/:slug` | detail + images + category |
+| GET | `/api/products/:slug/reviews?page=&limit=&rating=` | approved reviews (paginated, optional 1–5 rating filter) + global rating summary |
 | POST | `/api/contact` `{name,email,company?,volume?,message}` | stores lead in D1 `leads` |
 | POST | `/api/auth/login` `{email,password}` | → `{token, user}` session (7-day TTL) |
 | POST | `/api/auth/logout` | revokes session token |
 | GET | `/api/auth/me` | session user + roles + permissions |
 | POST | `/api/admin/products` | Bearer session, needs `products.write` |
+| GET | `/api/admin/reviews` `?status=&source=&rating=&productId=&author=&body=&from=&to=&sort=&page=&limit=` | Bearer session, needs `reviews.read`; `source`/`rating` are comma-separated lists |
+| POST | `/api/admin/reviews` | Bearer session, needs `reviews.write` |
+
+| GET/PATCH/DELETE | `/api/admin/reviews/:id` | Bearer session, needs `reviews.read` / `reviews.write` |
 | GET | `/api/admin/leads` | Bearer session, needs `leads.read` |
 | POST | `/api/admin/images` | multipart `slug` + `files[]` (jpeg/png/webp/avif, ≤5 MB each), needs `images.write` |
 | DELETE | `/api/admin/images/:id` | removes R2 object + row, needs `images.write` |
@@ -69,8 +74,8 @@ First-time setup already done: `pnpm approve-builds --all` (esbuild/workerd post
 
 Tables: `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, `sessions`.
 Passwords: PBKDF2-SHA256 via WebCrypto. Sessions: opaque Bearer tokens (SHA-256 stored, 7-day expiry).
-Seeded roles — `admin` (all 8 permissions), `staff` (products.*/categories.*/images.write/leads.read),
-`viewer` (products.read, categories.read).
+Seeded roles — `admin` (all 11 permissions), `staff` (products.*, categories.*, images.write,
+content.manage, leads.read, reviews.*), `viewer` (products.read, categories.read, reviews.read).
 
 First admin (bootstrap — runs automatically when `users` is empty):
 
@@ -98,6 +103,17 @@ curl -X POST localhost:8787/api/admin/products \
   -H "authorization: Bearer $TOKEN" \
   -d '{"slug":"salmon-test","name":"Salmon Test","price":100000,"status":"draft"}'
 ```
+
+## Product reviews
+
+Reviews are admin-curated: copy a review from Shopee/Tokopedia into
+`/en|/id/admin/reviews/new` (product, name, stars, text, source + optional link, date).
+Only `approved` rows render on the product page; `draft` stays hidden.
+Marketplace reviews are labelled and link back to the source — no scraping,
+no iframe. The storefront list filters by 1–5 stars and paginates 10 per page
+(`?reviews_rating=&reviews_page=`); the rating summary stays global.
+Review dates accept `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`.
+Public list + rating summary: `GET /api/products/:slug/reviews`.
 
 ## Product images (R2 + custom domain)
 

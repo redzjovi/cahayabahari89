@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* shadcn-svelte ships dark: utilities. The site is light-only, so scope them
+   to an explicit .dark class (never applied) instead of the OS preference. */
+@custom-variant dark (&:is(.dark *));
+
 /* ── Cahaya Bahari: 5 visual themes, semantic tokens via [data-theme] ──
    Colors switch per theme; so do radius / shadow / display-font tokens,
    which is what makes each theme structurally different, not just recolored. */
@@ -117,6 +121,26 @@
 	--shadow-card: var(--scard);
 	--font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 	--font-display: var(--fdisplay);
+
+	/* shadcn-svelte semantic tokens mapped onto the site palette.
+	   `accent` and `muted` intentionally keep their existing site meaning. */
+	--color-background: var(--bg);
+	--color-foreground: var(--ink);
+	--color-card: var(--surface);
+	--color-card-foreground: var(--ink);
+	--color-popover: var(--surface);
+	--color-popover-foreground: var(--ink);
+	--color-primary: var(--brand);
+	--color-primary-foreground: var(--brand-ink);
+	--color-secondary: var(--band);
+	--color-secondary-foreground: var(--ink);
+	--color-muted-foreground: var(--muted);
+	--color-accent-foreground: var(--accent-ink);
+	--color-destructive: #dc2626;
+	--color-destructive-foreground: #ffffff;
+	--color-border: var(--line);
+	--color-input: var(--line);
+	--color-ring: var(--brand);
 }
 
 /* Site-wide content measure (88rem = 1408px). Single source: change here, whole site follows. */

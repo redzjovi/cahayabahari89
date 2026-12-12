@@ -30,7 +30,8 @@
 				items: [
 					{ href: '/admin/products', label: () => t().admin.productsTitle, show: adminSession.can('products.write') },
 					{ href: '/admin/featured', label: () => t().admin.featuredTitle, show: adminSession.can('products.write') },
-					{ href: '/admin/categories', label: () => t().admin.categoriesTitle, show: adminSession.can('categories.write') }
+					{ href: '/admin/categories', label: () => t().admin.categoriesTitle, show: adminSession.can('categories.write') },
+					{ href: '/admin/reviews', label: () => t().admin.reviewsTitle, show: adminSession.can('reviews.read') }
 				]
 			},
 			{

@@ -17,7 +17,7 @@ export function readIntParam(name: string, fallback: number, allowed?: number[])
 	const raw = pageStore.url.searchParams.get(name);
 	if (raw === null) return fallback;
 	const n = Number(raw);
-	if (!Number.isFinite(n) || n < 1) return fallback;
+	if (!Number.isFinite(n) || !Number.isInteger(n) || n < 1) return fallback;
 	if (allowed && !allowed.includes(n)) return fallback;
 	return n;
 }
