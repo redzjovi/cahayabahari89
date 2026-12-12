@@ -68,12 +68,12 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={2} onReset={resetFilters}>
-			<label class="w-full min-w-0">
+		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
+			<label class="w-full min-w-0 lg:col-span-2">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.permissionSlug}</span>
 				<input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.permissionSlug} class="h-9 w-full rounded-lg border px-3 text-sm" />
 			</label>
-			<label class="w-full min-w-0">
+			<label class="w-full min-w-0 lg:col-span-2">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.permissionName}</span>
 				<input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.permissionName} class="h-9 w-full rounded-lg border px-3 text-sm" />
 			</label>
