@@ -28,26 +28,26 @@
 <div class="mt-6 rounded-card border border-line bg-surface p-3 shadow-card">
 	<div class="flex items-center justify-between gap-2">
 		<span class="text-[11px] font-bold uppercase tracking-wider text-muted">{t().katalog.filters}</span>
-		<button
-			type="button"
-			onclick={() => (open = !open)}
-			aria-expanded={open}
-			class="rounded-full border border-line px-3 py-1.5 text-xs font-bold lg:hidden"
-		>
-			{t().katalog.filters} ({activeCount})
-		</button>
-	</div>
-
-	<div class="mt-3 {open ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-2 {colsClass} lg:grid">
-		{@render children()}
-		<div class="flex w-full min-w-0 items-end">
+		<div class="flex items-center gap-3">
 			<button
 				type="button"
 				onclick={onReset}
 				disabled={activeCount === 0}
-				class="h-9 w-full rounded-lg border border-line px-3 text-sm font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40"
+				class="text-xs font-bold text-muted underline-offset-2 transition hover:text-ink hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40"
 			>{t().admin.resetFilters}</button>
+			<button
+				type="button"
+				onclick={() => (open = !open)}
+				aria-expanded={open}
+				class="rounded-full border border-line px-3 py-1.5 text-xs font-bold lg:hidden"
+			>
+				{t().katalog.filters} ({activeCount})
+			</button>
 		</div>
+	</div>
+
+	<div class="mt-3 {open ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-2 {colsClass} lg:grid">
+		{@render children()}
 	</div>
 
 	{#if info}

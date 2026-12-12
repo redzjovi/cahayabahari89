@@ -85,7 +85,7 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={3} onReset={resetFilters}>
+		<AdminFilters activeCount={activeFilterCount} columns={2} onReset={resetFilters}>
 			<label class="w-full min-w-0">
 				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.name}</span>
 				<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
