@@ -9,6 +9,7 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
+	import AdminFilters from '$lib/components/AdminFilters.svelte';
 
 	type ProductRow = {
 		id: number; slug: string; sku: string | null; name: string; description: string | null;
@@ -109,6 +110,7 @@
 	const isFetching = $derived(productsQuery.isFetching || catsQuery.isFetching);
 	const queryError = $derived(productsQuery.error || catsQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
+	const activeFilterCount = $derived((q.trim() ? 1 : 0) + (fCat ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
 
 	$effect(() => {
 		if (!productsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
@@ -247,6 +249,13 @@
 		await gotoSamePage(currentSearchHref());
 	}
 
+	function resetFilters() {
+		q = '';
+		fCat = '';
+		fStatus = 'all';
+		void applyFilters();
+	}
+
 	let qDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput() {
 		if (qDebounce) clearTimeout(qDebounce);
@@ -271,18 +280,27 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<div class="mt-6 flex flex-wrap items-center gap-2">
-			<input bind:value={q} oninput={onSearchInput} placeholder={t().admin.searchNameSku} class="min-w-0 w-full rounded-full border px-4 py-2 text-sm sm:w-auto sm:flex-1 sm:max-w-xs" />
-			<select bind:value={fCat} onchange={() => applyFilters()} aria-label={t().admin.categoryCol} class="rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-ink">
-				<option value="">{t().admin.allCategories}</option>
-				{#each cats as c}<option value={c.slug}>{c.name}</option>{/each}
-			</select>
-			<select bind:value={fStatus} onchange={() => applyFilters()} aria-label={t().admin.statusCol} class="rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-ink">
-				<option value="all">{t().admin.statusAll}</option>
-				<option value="active">{t().admin.active}</option>
-				<option value="draft">{t().admin.draft}</option>
-			</select>
-		</div>
+		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.searchNameSku}</span>
+				<input bind:value={q} oninput={onSearchInput} placeholder={t().admin.searchNameSku} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.categoryCol}</span>
+				<select bind:value={fCat} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold text-ink">
+					<option value="">{t().admin.allCategories}</option>
+					{#each cats as c}<option value={c.slug}>{c.name}</option>{/each}
+				</select>
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.statusCol}</span>
+				<select bind:value={fStatus} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold text-ink">
+					<option value="all">{t().admin.statusAll}</option>
+					<option value="active">{t().admin.active}</option>
+					<option value="draft">{t().admin.draft}</option>
+				</select>
+			</label>
+		</AdminFilters>
 
 		{#if loading}
 			<p class="mt-6 text-muted">…</p>

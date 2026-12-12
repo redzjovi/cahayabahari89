@@ -7,6 +7,7 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
+	import AdminFilters from '$lib/components/AdminFilters.svelte';
 
 	type LeadRow = { id: number; name: string; email: string; company: string | null; volume: string | null; message: string; createdAt?: string | null; };
 	type SortKey = 'name' | 'email' | 'created';
@@ -51,6 +52,7 @@
 	const loading = $derived(leadsQuery.isPending);
 	const isFetching = $derived(leadsQuery.isFetching);
 	const queryError = $derived(leadsQuery.error ? t().admin.loadFail : '');
+	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fEmail.trim() ? 1 : 0));
 	$effect(() => { if (!leadsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) { currentPage = 1; void gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fName, email: fEmail })); } });
 	$effect(() => { if (currentPage < pageCount && authed && canView) { const next = { ...params, page: currentPage + 1 }; queryClient.prefetchQuery({ queryKey: qk.leads(next), staleTime: 30_000, queryFn: async ({ signal }) => { const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.name) p.set('name',next.name as string); if(next.email) p.set('email',next.email as string); return fetchJson<{data:LeadRow[];meta:{total:number}}>(`/api/admin/leads?${p.toString()}`,{signal}); }}); } });
 	onMount(async () => {
@@ -59,6 +61,7 @@
 		else authed = await adminSession.refresh();
 		if (!authed) return; const n=readStringParam('name'); if(n) fName=n; const e=readStringParam('email'); if(e) fEmail=e; const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
 	async function applyFilters(){ currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
+	function resetFilters(){ fName=''; fEmail=''; void applyFilters(); }
 	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' { if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
 	function sortLabel(key: SortKey, col: string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
@@ -80,10 +83,16 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<div class="mt-6 flex flex-wrap items-center gap-2">
-			<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="min-w-0 w-full rounded-full border px-4 py-2 text-sm sm:w-auto sm:flex-1 sm:max-w-xs" />
-			<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="min-w-0 w-full rounded-full border px-4 py-2 text-sm sm:w-auto sm:flex-1 sm:max-w-xs" />
-		</div>
+		<AdminFilters activeCount={activeFilterCount} columns={3} onReset={resetFilters}>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.name}</span>
+				<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.email}</span>
+				<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+		</AdminFilters>
 		{#if loading}
 			<p class="mt-6 text-muted">…</p>
 		{:else if items.length === 0}

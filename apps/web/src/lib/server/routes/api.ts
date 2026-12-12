@@ -11,7 +11,7 @@ import { setFeaturedSchema } from '../requests/featured';
 import { storeMenuSchema, updateMenuSchema } from '../requests/menu';
 import { upsertPageSchema } from '../requests/content';
 import { storeRoleSchema, updateRoleSchema } from '../requests/role';
-import { permissionsSortSchema, storePermissionSchema, updatePermissionSchema } from '../requests/permission';
+import { permissionsSortSchema, storePermissionSchema, updatePermissionSchema, permissionsQuerySchema } from '../requests/permission';
 import { loginSchema, updateProfileSchema, changePasswordSchema } from '../requests/auth';
 import { publicReviewsQuerySchema, reviewsQuerySchema, storeReviewSchema, updateReviewSchema, bulkReviewSchema } from '../requests/review';
 import { show as health } from '../controllers/HealthController';
@@ -134,7 +134,7 @@ api.get(
 	'/admin/permissions',
 	auth,
 	need('roles.manage'),
-	zValidator('query', paginationQuerySchema.extend({ sort: permissionsSortSchema }), validationHook),
+	zValidator('query', permissionsQuerySchema, validationHook),
 	AdminPermission.index
 );
 api.post('/admin/permissions', auth, need('roles.manage'), zValidator('json', storePermissionSchema, validationHook), AdminPermission.store);

@@ -8,6 +8,7 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
+	import AdminFilters from '$lib/components/AdminFilters.svelte';
 
 	type UserRow = { id: number; email: string; name: string; status: string; roles: string[]; createdAt?: string | null };
 
@@ -71,6 +72,7 @@
 	const isFetching = $derived(usersQuery.isFetching);
 	const queryError = $derived(usersQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(queryError);
+	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
 
 	$effect(() => {
 		if (!usersQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
@@ -123,6 +125,13 @@
 	async function applyFilters() {
 		currentPage = 1;
 		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+	}
+
+	function resetFilters() {
+		fEmail = '';
+		fName = '';
+		fStatus = 'all';
+		void applyFilters();
 	}
 
 	function toggleSort(key: SortKey) {
@@ -203,15 +212,24 @@
 	{#if !canView}
 		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
 	{:else}
-		<div class="mt-6 flex flex-wrap items-center gap-2">
-			<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="min-w-0 w-full rounded-full border px-4 py-2 text-sm sm:w-auto sm:flex-1 sm:max-w-xs" />
-			<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="min-w-0 w-full rounded-full border px-4 py-2 text-sm sm:w-auto sm:flex-1 sm:max-w-xs" />
-			<select bind:value={fStatus} onchange={() => applyFilters()} aria-label={t().admin.status} class="rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-ink">
-				<option value="all">{t().admin.statusAll}</option>
-				<option value="active">{t().admin.active}</option>
-				<option value="suspended">{t().admin.suspended}</option>
-			</select>
-		</div>
+		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.email}</span>
+				<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.name}</span>
+				<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
+			</label>
+			<label class="w-full min-w-0">
+				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.status}</span>
+				<select bind:value={fStatus} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold text-ink">
+					<option value="all">{t().admin.statusAll}</option>
+					<option value="active">{t().admin.active}</option>
+					<option value="suspended">{t().admin.suspended}</option>
+				</select>
+			</label>
+		</AdminFilters>
 
 		{#if loading}
 			<p class="mt-6 text-muted">…</p>

@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import { createDb } from '../../db';
 import { permissions, rolePermissions } from '../../db/schema';
 import type { Env } from '../../http/middleware';
@@ -8,12 +8,16 @@ import type { StorePermission, UpdatePermission } from '../../requests/permissio
 
 /** Permissions (full CRUD; slugs immutable once created — code enforces them). */
 export async function index(c: Context<Env>) {
-	const { sort, page, limit } = c.req.valid('query' as never) as {
+	const { sort, q, page, limit } = c.req.valid('query' as never) as {
 		sort: 'slug_asc' | 'slug_desc' | 'name_asc' | 'name_desc';
+		q?: string;
 		page: number;
 		limit: number;
 	};
 	const db = createDb(c.env.DB);
+	const where = q
+		? or(like(permissions.slug, `%${q}%`), like(permissions.name, `%${q}%`))
+		: undefined;
 	const orderBy =
 		sort === 'slug_asc'
 			? permissions.slug
@@ -22,10 +26,11 @@ export async function index(c: Context<Env>) {
 				: sort === 'name_asc'
 					? permissions.name
 					: desc(permissions.name);
-	const total = (await db.select({ count: sql<number>`count(*)` }).from(permissions).get())?.count ?? 0;
+	const total = (await db.select({ count: sql<number>`count(*)` }).from(permissions).where(where).get())?.count ?? 0;
 	const items = await db
 		.select()
 		.from(permissions)
+		.where(where)
 		.orderBy(orderBy)
 		.limit(limit)
 		.offset((page - 1) * limit)
