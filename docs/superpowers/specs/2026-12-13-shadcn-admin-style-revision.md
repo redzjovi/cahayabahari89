@@ -72,6 +72,21 @@ keep drag reorder alongside the checkbox column.
 - The shadcn `Breadcrumb` component remains in the shell header; the custom
   “← list” back links were removed from forms so there is one breadcrumb.
 
+## More filters and form headers
+
+- Menus: added a Visibility filter (`all | visible | hidden`) beside Location.
+- Products: the Updated column is hidden by default in the View menu.
+- Every new/edit page now uses `AdminPageHeader` with the parent list title as
+  `h1` (same 24px/700 styles as the list) and the action as the description
+  (“New category”, “Edit: slug”). Reviews bulk and lead detail follow the same
+  rule.
+- Leads: added Company and Message text filters and a Created date-range picker;
+  API supports `company`, `message`, `from`, `to`.
+- Users: added a Role filter and a Created date-range picker; API supports
+  `role`, `from`, `to`.
+- Roles: added Slug/Name filters and server sorting on Slug, Name, Users and
+  Permissions (count subqueries); the table headers sort through the URL.
+
 ## Verification
 
 - `pnpm --filter web check` → 0 errors, 0 warnings; `pnpm --filter web build` → success.
