@@ -24,6 +24,15 @@ The user asked the admin to look like [satnaing/shadcn-admin](https://github.com
 - `src/routes/admin/+layout.svelte`, `src/routes/admin/products/{+page.svelte,new/+page.svelte,[slug]/edit/+page.svelte}`
 - `src/lib/components/ui/{command,dialog,kbd,input-group}/` (added; generated components adapted to `bg-band`)
 
+## Follow-up (same day)
+
+- Category filter is multi-select (`cat=slug1,slug2`; the public product endpoint accepts a comma-separated list and resolves active categories).
+- Price column header is “Price” / “Harga” (no `Rp`); form labels keep “Price (Rp)”.
+- Updated column renders `YYYY-MM-DD HH:mm`.
+- Admin borders now use `--line` (`[data-theme="admin"] *`), matching shadcn-admin’s `* { border-color: var(--border) }`; table borders were previously `currentColor`.
+- Bulk delete: checkbox column (write users only), select-all-current-page with indeterminate state, “N selected” bar, confirmation dialog, sequential deletes, partial-failure retry.
+- Products list is full width (`px-4 py-6 lg:px-8`), no `max-w-7xl`.
+
 ## Verification
 
 - `pnpm --filter web check` → 0 errors, 0 warnings; `pnpm --filter web build` → success.
