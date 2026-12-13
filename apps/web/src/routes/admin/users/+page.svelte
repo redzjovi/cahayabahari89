@@ -51,7 +51,7 @@
 	let fEmailDebounced = $state('');
 	let fNameDebounced = $state('');
 	let fStatus = $state<'all' | 'active' | 'suspended'>('all');
-	let fRole = $state('');
+	let fRole = $state<string[]>([]);
 	let from = $state('');
 	let to = $state('');
 	let sortKey = $state<SortKey>('created');
@@ -74,7 +74,7 @@
 			email: fEmailDebounced,
 			name: fNameDebounced,
 			status: fStatus,
-			role: fRole,
+			role: fRole.join(','),
 			from,
 			to
 		});
@@ -90,7 +90,7 @@
 		email: fEmail.trim(),
 		name: fName.trim(),
 		status: fStatus,
-		role: fRole,
+		role: fRole.join(','),
 		from,
 		to
 	});
@@ -129,7 +129,7 @@
 	const isFetching = $derived(usersQuery.isFetching);
 	const queryError = $derived(usersQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(queryError);
-	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0) + (fRole ? 1 : 0) + (from || to ? 1 : 0));
+	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0) + (fRole.length ? 1 : 0) + (from || to ? 1 : 0));
 	const allSelected = $derived(items.length > 0 && items.every((u) => selected.includes(u.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
 	$effect(() => { params; selected = []; });
@@ -213,7 +213,7 @@
 		fNameDebounced = fName.trim();
 		const statusParam = readStringParam('status', [...USERS_STATUS_VALUES]);
 		fStatus = (statusParam as 'active' | 'suspended') ?? 'all';
-		fRole = readStringParam('role') ?? '';
+		fRole = (readStringParam('role') ?? '').split(',').map((slug) => slug.trim()).filter(Boolean);
 		from = readStringParam('from') ?? '';
 		to = readStringParam('to') ?? '';
 		const sortParam = readStringParam('sort');
@@ -240,7 +240,7 @@
 		fEmailDebounced = '';
 		fNameDebounced = '';
 		fStatus = 'all';
-		fRole = '';
+		fRole = [];
 		from = '';
 		to = '';
 		void applyFilters();
@@ -325,11 +325,10 @@
 			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-40" />
 			<AdminFacetedFilter
 				title={t().admin.editRoles}
-				values={fRole ? [fRole] : []}
-				multiple={false}
+				values={fRole}
 				options={roleOptions}
 				onChange={(values) => {
-					fRole = values[0] ?? '';
+					fRole = values;
 					void applyFilters();
 				}}
 			/>

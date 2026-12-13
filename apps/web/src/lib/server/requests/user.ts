@@ -8,7 +8,7 @@ export const usersFilterSchema = z.object({
 	email: z.string().trim().min(1).max(254).optional(),
 	name: z.string().trim().min(1).max(200).optional(),
 	status: z.enum(['active', 'suspended']).optional(),
-	role: z.string().trim().min(1).max(100).optional(),
+	role: z.string().trim().min(1).max(500).optional(),
 	from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 	to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
 });

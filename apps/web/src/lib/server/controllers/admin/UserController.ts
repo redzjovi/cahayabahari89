@@ -25,7 +25,15 @@ export async function index(c: Context<Env>) {
 	if (email) where.push(like(users.email, `%${email}%`));
 	if (name) where.push(like(users.name, `%${name}%`));
 	if (status) where.push(eq(users.status, status));
-	if (role) where.push(sql`${users.id} IN (SELECT ${userRoles.userId} FROM ${userRoles} INNER JOIN ${roles} ON ${roles.id} = ${userRoles.roleId} WHERE ${roles.slug} = ${role})`);
+	if (role) {
+		const roleSlugs = role.split(',').map((slug) => slug.trim()).filter(Boolean);
+		if (roleSlugs.length) {
+			const roleList = sql.join(roleSlugs.map((slug) => sql`${slug}`), sql`, `);
+			where.push(
+				sql`${users.id} IN (SELECT ${userRoles.userId} FROM ${userRoles} INNER JOIN ${roles} ON ${roles.id} = ${userRoles.roleId} WHERE ${roles.slug} IN (${roleList}))`
+			);
+		}
+	}
 	if (from) where.push(gte(users.createdAt, `${from} 00:00:00`));
 	if (to) where.push(lte(users.createdAt, `${to} 23:59:59`));
 	const total = (await db.select({ count: sql<number>`count(*)` }).from(users).where(where.length ? and(...where) : undefined).get())?.count ?? 0;
