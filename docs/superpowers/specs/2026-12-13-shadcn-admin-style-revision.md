@@ -82,8 +82,8 @@ keep drag reorder alongside the checkbox column.
   rule.
 - Leads: added Company and Message text filters and a Created date-range picker;
   API supports `company`, `message`, `from`, `to`.
-- Users: added a Role filter and a Created date-range picker; API supports
-  `role`, `from`, `to`.
+- Users: added a multi-select Role filter and a Created date-range picker; API
+  supports comma-separated `role` slugs plus `from`, `to`.
 - Roles: added Slug/Name filters and server sorting on Slug, Name, Users and
   Permissions (count subqueries); the table headers sort through the URL.
 
