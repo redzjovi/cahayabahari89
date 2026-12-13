@@ -1,7 +1,9 @@
 # shadcn-svelte admin (branded)
 
 **Date:** 2026-12-13
-**Status:** draft (awaiting approval)
+**Status:** implemented — visual direction revised in
+`2026-12-13-shadcn-admin-style-revision.md` (neutral shadcn-admin palette,
+plain groups, toolbar/table, ⌘K).
 **Scope:** `/admin` only. Storefront, API, D1, R2 untouched.
 
 ## Intent

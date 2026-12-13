@@ -1,0 +1,30 @@
+# shadcn-admin style revision (admin)
+
+**Date:** 2026-12-13
+**Supersedes:** the visual direction in `2026-12-13-shadcn-admin-design.md` (shell/kit/page styling), for admin only.
+
+## Why
+
+The user asked the admin to look like [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) — all of it: left menu, menu, page and filter — and to include the ⌘K command palette. This overrides the earlier “wear Cahaya Bahari” decision and the collapsible group labels for admin.
+
+## What changed
+
+- **Theme:** new `[data-theme="admin"]` using satnaing's neutral oklch palette (white surface, blue-black ink/primary, neutral muted/border, `0.625rem` radius) and the system font stack. The five storefront brand themes are untouched; admin pins `admin` and restores the saved storefront theme on exit.
+- **Left menu:** plain group labels (`Store`, `Content`, `Inquiries`, `System`) with always-visible icon items, matching shadcn-admin's `General` / `Pages` groups. The brand header is a TeamSwitcher-style dropdown (black logo tile, name + subtitle, chevron). Active item is neutral `bg-sidebar-accent`.
+- **Header:** `h-16`, outline sidebar trigger, `h-6` separator, breadcrumb, search button (`⌘K`) and language toggle.
+- **Command palette:** `AdminCommandPalette` with every nav item grouped by section, plus Profile and Back to site; opens from the header or Ctrl/Cmd+K.
+- **Page:** `mx-auto max-w-7xl px-4 py-6`; title `text-2xl font-bold tracking-tight`.
+- **Filter/table:** toolbar above a `rounded-md border` table — search input, SKU input, faceted Category/Status dropdowns (`PlusCircle`, active badge), Reset, and a Columns visibility menu. Table scrolls horizontally inside its border on phones; the previous card list, filter card and bottom-sheet filter are removed. Pagination follows shadcn-admin (rows-per-page, numbered pages, first/last).
+- **Review fixes folded in:** products nav/list gate on `products.read` with writes on `products.write`; new-product form no longer leaks to non-writers; URL is the source of truth with pushState/back-forward sync; failed DELETE shows the product name and error inside the dialog; “All statuses” sends `status=all`; form labels wrap their controls; create without a category omits the key; create/edit invalidates the products queries; admin path check uses a path segment; nested `<main>` removed; storefront theme initialises on load and restores after admin.
+
+## Files of note
+
+- `apps/web/src/app.css`, `src/app.html`, `src/lib/theme.svelte.ts`
+- `src/lib/components/admin/{AdminSidebar,AdminUserMenu,AdminCommandPalette,AdminFacetedFilter,AdminPagination,AdminConfirmDialog,AdminFormField}.svelte`
+- `src/routes/admin/+layout.svelte`, `src/routes/admin/products/{+page.svelte,new/+page.svelte,[slug]/edit/+page.svelte}`
+- `src/lib/components/ui/{command,dialog,kbd,input-group}/` (added; generated components adapted to `bg-band`)
+
+## Verification
+
+- `pnpm --filter web check` → 0 errors, 0 warnings; `pnpm --filter web build` → success.
+- Browser: 1440 and 390 screenshots of the shell, table, toolbar, mobile nav sheet, command palette; Ctrl+K opens the palette and filters/selects; viewer sees the list with no New/actions; failed DELETE keeps the dialog open with a readable error; create-without-category succeeds; `status=all` shows drafts; back/forward restores filter/sort state; theme pins to `admin` and restores the storefront theme.
