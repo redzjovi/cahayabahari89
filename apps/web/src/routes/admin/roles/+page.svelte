@@ -8,9 +8,27 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { toast } from 'svelte-sonner';
 	type RoleRow = { id: number; slug: string; name: string; permissions: string[]; users: number };
-	let notice = $state('');
-	let confirmingRole: string | null = $state(null);
+	let confirmingRole = $state<RoleRow | null>(null);
+	let deleting = $state(false);
+	let selected = $state<number[]>([]);
+	let bulkConfirm = $state(false);
+	let bulkDeleting = $state(false);
+	let bulkError = $state('');
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 	let authed = $state(false);
@@ -35,42 +53,142 @@
 	const isFetching=$derived(rolesQuery.isFetching);
 	const queryError=$derived(rolesQuery.error? t().admin.loadFail:'');
 	const displayError=$derived(errorMsg||queryError);
+	$effect(()=>{ params; selected=[]; });
 	$effect(()=>{ if(!rolesQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(buildSearch({page:1,limit:pageSize})); }});
 	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
 	function apiError(json: unknown){ const j=json as {message?:string;errors?:Record<string,string|string[]>}; const e=j.message??Object.values(j.errors??{}).flat().join(' ')??''; if(e.includes('assigned')) return t().admin.roleDeleteBlocked; return e||t().admin.loadFail; }
-	async function deleteRole(slug:string){ errorMsg=''; notice=''; try{ const res=await adminSession.api(`/api/admin/roles/${slug}`,{method:'DELETE'}); if(!res.ok){ errorMsg=apiError(await res.json()); confirmingRole=null; return;} notice=t().admin.saved; confirmingRole=null; queryClient.invalidateQueries({queryKey:['admin','roles']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); }catch{ errorMsg=t().admin.loadFail; } }
+	async function deleteRole(slug:string){ errorMsg=''; deleting=true; try{ const res=await adminSession.api(`/api/admin/roles/${slug}`,{method:'DELETE'}); if(!res.ok){ errorMsg=apiError(await res.json()); return;} confirmingRole=null; selected=selected.filter((id)=>id!==(items.find((item)=>item.slug===slug)?.id??-1)); toast.success(t().admin.saved); queryClient.invalidateQueries({queryKey:['admin','roles']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); }catch{ errorMsg=t().admin.loadFail; } finally { deleting=false; } }
+	const allSelected = $derived(items.length > 0 && items.every((r) => selected.includes(r.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+	function toggleAll(checked: boolean){ selected = checked ? items.map((item)=>item.id) : []; }
+	function toggleOne(id: number, checked: boolean){ selected = checked ? [...selected, id] : selected.filter((item)=>item!==id); }
+	async function bulkRemove(){ bulkError=''; bulkDeleting=true; const targets=items.filter((item)=>selected.includes(item.id)); const remaining=new Set(selected); const failures:string[]=[]; try{ for(const role of targets){ try{ const res=await adminSession.api(`/api/admin/roles/${role.slug}`,{method:'DELETE'}); if(res.ok) remaining.delete(role.id); else failures.push(role.name); }catch{ failures.push(role.name); } } selected=[...remaining]; if(failures.length){ bulkError=`${t().admin.bulkDeleteFailed} ${failures.join(', ')}`; return; } bulkConfirm=false; selected=[]; toast.success(t().admin.saved); queryClient.invalidateQueries({queryKey:['admin','roles']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); } finally { bulkDeleting=false; } }
 	async function setPage(p:number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(buildSearch({page:currentPage,limit:pageSize})); }
 	async function setPageSize(s:number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(buildSearch({page:1,limit:pageSize})); }
 </script>
 
 <svelte:head><title>{t().admin.roles} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-3xl font-bold">{t().admin.roles}</h1>
-		<button type="button" onclick={() => goto(localize('/admin/roles/new', locale.current))} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">+ {t().admin.newItem}</button>
-	</div>
-	{#if displayError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{displayError}</p>{/if}
-	{#if notice}<p class="mt-4 rounded-lg bg-emerald-500/10 p-3 text-sm font-medium text-emerald-600">{notice}</p>{/if}
-	{#if isFetching && !loading}<p class="mt-2 text-xs text-muted">Updating…</p>{/if}
-	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
-	{:else if loading}
-		<p class="mt-6 text-muted">…</p>
-	{:else if items.length === 0}
-		<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.noResults}</p>
-	{:else}
-		<div class="mt-6 grid gap-4 lg:grid-cols-2">
-			{#each items as r}
-				<div class="rounded-card border border-line bg-surface p-6 shadow-card">
-					<div class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent-strong">{r.slug}</span><span class="font-semibold">{r.name}</span><span class="ml-auto text-xs text-muted">{r.users} × {t().admin.users.toLowerCase()}</span></div>
-					<div class="mt-3 flex flex-wrap gap-2">{#each r.permissions as p}<span class="rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">{p}</span>{/each}</div>
-					<div class="mt-4 flex flex-wrap gap-1.5"><a href={localize(`/admin/roles/${r.slug}/edit`, locale.current)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.editItem}</a>
-						{#if confirmingRole === r.slug}<button type="button" onclick={() => deleteRole(r.slug)} class="rounded-full bg-red-500 px-3 py-1 text-xs font-bold text-white">{t().admin.yesDelete}</button><button type="button" onclick={() => (confirmingRole = null)} class="rounded-full border border-line px-3 py-1 text-xs font-bold">{t().admin.cancel}</button>{:else}<button type="button" onclick={() => (confirmingRole = r.slug)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.delete}</button>{/if}
-					</div>
-				</div>
-			{/each}
-		</div>
-		<div class="mt-4 flex flex-wrap items-center gap-3 text-sm text-muted"><span>{items.length} / {total}</span><span class="ml-auto flex items-center gap-2"><label class="flex items-center gap-1.5"><span>{t().admin.perPage}</span><select value={pageSize} onchange={(e) => setPageSize(Number((e.currentTarget as HTMLSelectElement).value))} class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink">{#each PAGE_SIZES as s}<option value={s}>{s}</option>{/each}</select></label><button type="button" onclick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.prev}</button><span>{t().admin.page} {currentPage} {t().admin.of} {pageCount}</span><button type="button" onclick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.next}</button></span></div>
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
+	<AdminPageHeader title={t().admin.roles}>
+		<Button href={localize('/admin/roles/new', locale.current)}>
+			<Plus class="size-4" />
+			{t().admin.newItem}
+		</Button>
+	</AdminPageHeader>
+
+	{#if displayError}
+		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{displayError}</p>
 	{/if}
-</section>
+
+	{#if !canView}
+		<AdminEmptyState title={t().admin.noAccess} />
+	{:else}
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[760px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head class="w-10 pr-0">
+								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
+							</Table.Head>
+							<Table.Head>{t().admin.roleSlug}</Table.Head>
+							<Table.Head>{t().admin.roleName}</Table.Head>
+							<Table.Head>{t().admin.users}</Table.Head>
+							<Table.Head>{t().admin.permissionsTitle}</Table.Head>
+							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+						{:else if items.length === 0}
+							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+						{:else}
+							{#each items as r (r.id)}
+								<Table.Row>
+									<Table.Cell class="pr-0">
+										<Checkbox checked={selected.includes(r.id)} onCheckedChange={(checked) => toggleOne(r.id, checked === true)} aria-label={r.name} />
+									</Table.Cell>
+									<Table.Cell class="font-mono text-xs font-medium">{r.slug}</Table.Cell>
+									<Table.Cell>{r.name}</Table.Cell>
+									<Table.Cell class="text-muted-foreground">{r.users}</Table.Cell>
+									<Table.Cell>
+										<div class="flex max-w-[26rem] flex-wrap gap-1">
+											{#each r.permissions.slice(0, 4) as permission (permission)}
+												<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{permission}</span>
+											{/each}
+											{#if r.permissions.length > 4}
+												<span class="px-1 text-xs text-muted-foreground">+{r.permissions.length - 4}</span>
+											{/if}
+										</div>
+									</Table.Cell>
+									<Table.Cell class="text-right">
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => goto(localize(`/admin/roles/${r.slug}/edit`, locale.current))}>
+													<Pencil class="size-4" />
+													{t().admin.editItem}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item variant="destructive" onSelect={() => { errorMsg = ''; confirmingRole = r; }}>
+													<Trash2 class="size-4" />
+													{t().admin.delete}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
+			</div>
+		</div>
+
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={setPage}
+			onPageSize={setPageSize}
+		/>
+	{/if}
+</div>
+
+<AdminConfirmDialog
+	open={confirmingRole !== null}
+	title={t().admin.confirmDeleteRole}
+	description={confirmingRole ? confirmingRole.name : ''}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={deleting}
+	error={errorMsg}
+	onOpenChange={(open) => { if (!open) { confirmingRole = null; errorMsg = ''; } }}
+	onConfirm={() => confirmingRole && void deleteRole(confirmingRole.slug)}
+/>
+
+<AdminConfirmDialog
+	open={bulkConfirm}
+	title={t().admin.confirmDeleteSelected}
+	description={`${selected.length} ${t().admin.selected}`}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={bulkDeleting}
+	error={bulkError}
+	onOpenChange={(open) => { if (!open) { bulkConfirm = false; bulkError = ''; } }}
+	onConfirm={() => void bulkRemove()}
+/>
+
+<AdminBulkActions count={selected.length} entityName={t().admin.roles} onClear={() => (selected = [])}>
+	<Button variant="destructive" size="icon-sm" class="size-8" onclick={() => { bulkError = ''; bulkConfirm = true; }} aria-label={t().admin.deleteSelected} title={t().admin.deleteSelected}>
+		<Trash2 class="size-4" />
+	</Button>
+</AdminBulkActions>

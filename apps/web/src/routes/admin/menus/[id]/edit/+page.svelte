@@ -76,16 +76,16 @@
 
 <svelte:head><title>{t().admin.editMenu} — Admin</title></svelte:head>
 
-<section class="content-wrap max-w-3xl py-10">
-	<a href={localize('/admin/menus', locale.current)} class="text-sm font-semibold text-muted underline hover:text-ink">&larr; {t().admin.menusTitle}</a>
-	<h1 class="mt-3 font-display text-3xl font-bold">{t().admin.editMenu}</h1>
+<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
+	<a href={localize('/admin/menus', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.menusTitle}</a>
+	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editMenu}</h1>
 
 	{#if !canView && ready}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<p class="mt-6 rounded-xl border p-6 text-muted-foreground">{t().admin.noAccess}</p>
 	{:else}
 		{#if error}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{error}</p>{/if}
 		{#if ready}
-			<form onsubmit={save} class="mt-6 grid gap-4 rounded-card border border-line bg-surface p-6 shadow-card">
+			<form onsubmit={save} class="mt-6 grid gap-4 rounded-xl border bg-card p-6">
 				<Field label={t().admin.locationCol} required>
 					<select bind:value={fLoc} class="w-full rounded-lg border px-4 py-2.5 font-normal">
 						<option value="header">{t().admin.headerLoc}</option>
@@ -105,14 +105,14 @@
 					</label>
 				</Field>
 				<div class="flex gap-2 sm:pl-[196px]">
-					<button type="submit" disabled={saving} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink disabled:opacity-60">
+					<button type="submit" disabled={saving} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
 						{saving ? t().admin.saving : t().admin.save}
 					</button>
-					<a href={localize('/admin/menus', locale.current)} class="rounded-full border border-line px-5 py-2 text-sm font-bold">{t().admin.cancel}</a>
+					<a href={localize('/admin/menus', locale.current)} class="rounded-lg border px-4 py-2 text-sm font-medium">{t().admin.cancel}</a>
 				</div>
 			</form>
 		{:else}
-			<p class="mt-6 text-muted">…</p>
+			<p class="mt-6 text-muted-foreground">…</p>
 		{/if}
 	{/if}
 </section>

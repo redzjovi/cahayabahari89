@@ -13,6 +13,7 @@
 		page,
 		pageCount,
 		pageSize,
+		showPageSize = true,
 		onPage,
 		onPageSize
 	}: {
@@ -20,6 +21,7 @@
 		page: number;
 		pageCount: number;
 		pageSize: number;
+		showPageSize?: boolean;
 		onPage: (page: number) => void;
 		onPageSize: (size: number) => void;
 	} = $props();
@@ -35,25 +37,27 @@
 <div class="flex flex-col items-center justify-between gap-4 px-2 sm:flex-row">
 	<div class="flex w-full items-center justify-between sm:w-auto sm:justify-start">
 		<p class="text-sm font-medium sm:hidden">{t().admin.page} {page} {t().admin.of} {pageCount}</p>
-		<div class="flex items-center gap-2">
-			<Select.Root
-				type="single"
-				value={String(pageSize)}
-				onValueChange={(value) => {
-					if (value) onPageSize(Number(value));
-				}}
-			>
-				<Select.Trigger size="sm" class="h-8 w-20">
-					<Select.Value />
-				</Select.Trigger>
-				<Select.Content side="top">
-					{#each PAGE_SIZES as size (size)}
-						<Select.Item value={String(size)}>{size}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<p class="text-sm font-medium">{t().admin.perPage}</p>
-		</div>
+		{#if showPageSize}
+			<div class="flex items-center gap-2">
+				<Select.Root
+					type="single"
+					value={String(pageSize)}
+					onValueChange={(value) => {
+						if (value) onPageSize(Number(value));
+					}}
+				>
+					<Select.Trigger size="sm" class="h-8 w-20">
+						<Select.Value />
+					</Select.Trigger>
+					<Select.Content side="top">
+						{#each PAGE_SIZES as size (size)}
+							<Select.Item value={String(size)}>{size}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<p class="text-sm font-medium">{t().admin.perPage}</p>
+			</div>
+		{/if}
 	</div>
 	<div class="flex items-center gap-2">
 		<Button

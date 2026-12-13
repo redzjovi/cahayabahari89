@@ -97,28 +97,28 @@
 
 <svelte:head><title>{t().admin.profileTitle} — Admin</title></svelte:head>
 
-<section class="content-wrap max-w-3xl py-10">
-	<h1 class="font-display text-3xl font-bold">{t().admin.profileTitle}</h1>
+<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
+	<h1 class="text-2xl font-bold tracking-tight">{t().admin.profileTitle}</h1>
 
 	{#if loading}
-		<p class="mt-6 text-muted">…</p>
+		<p class="mt-6 text-muted-foreground">…</p>
 	{:else}
 		<h2 class="mt-8 text-lg font-bold">{t().admin.profileSection}</h2>
 		{#if profileError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{profileError}</p>{/if}
 		{#if profileOk}<p class="mt-4 rounded-lg bg-green-500/10 p-3 text-sm font-medium text-green-600">{t().admin.saved}</p>{/if}
-		<form onsubmit={saveProfile} class="mt-4 grid gap-4 rounded-card border border-line bg-surface p-6 shadow-card">
+		<form onsubmit={saveProfile} class="mt-4 grid gap-4 rounded-xl border bg-card p-6">
 			<Field label={t().admin.name} required><input bind:value={fName} required minlength="2" maxlength="100" autocomplete="name" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<Field label={t().admin.email}><input value={adminSession.user?.email ?? ''} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted" /></Field>
-			<Field label={t().admin.editRoles}><input value={(adminSession.user?.roles ?? []).join(', ') || '—'} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted" /></Field>
+			<Field label={t().admin.email}><input value={adminSession.user?.email ?? ''} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted-foreground" /></Field>
+			<Field label={t().admin.editRoles}><input value={(adminSession.user?.roles ?? []).join(', ') || '—'} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted-foreground" /></Field>
 			<div class="flex gap-2 sm:pl-[196px]">
-				<button type="submit" disabled={profileBusy} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
+				<button type="submit" disabled={profileBusy} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
 			</div>
 		</form>
 
 		<h2 class="mt-10 text-lg font-bold">{t().admin.passwordSection}</h2>
 		{#if pwError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{pwError}</p>{/if}
 		{#if pwOk}<p class="mt-4 rounded-lg bg-green-500/10 p-3 text-sm font-medium text-green-600">{t().admin.saved}</p>{/if}
-		<form onsubmit={savePassword} class="mt-4 grid gap-4 rounded-card border border-line bg-surface p-6 shadow-card">
+		<form onsubmit={savePassword} class="mt-4 grid gap-4 rounded-xl border bg-card p-6">
 			<Field label={t().admin.currentPassword} required>
 				<span class="relative block font-normal">
 					<input
@@ -133,7 +133,7 @@
 						onclick={() => (showPw = !showPw)}
 						aria-pressed={showPw}
 						aria-label={showPw ? t().admin.hidePassword : t().admin.showPassword}
-						class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted transition hover:text-ink"
+						class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground transition hover:text-foreground"
 					>
 						{#if showPw}
 							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="2" y1="2" x2="22" y2="22" /></svg>
@@ -146,7 +146,7 @@
 			<Field label={t().admin.newPassword} required><input type={showPw ? 'text' : 'password'} bind:value={next} required minlength="8" maxlength="200" autocomplete="new-password" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
 			<Field label={t().admin.confirmPassword} required><input type={showPw ? 'text' : 'password'} bind:value={confirm} required minlength="8" maxlength="200" autocomplete="new-password" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
 			<div class="flex gap-2 sm:pl-[196px]">
-				<button type="submit" disabled={pwBusy} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
+				<button type="submit" disabled={pwBusy} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
 			</div>
 		</form>
 	{/if}

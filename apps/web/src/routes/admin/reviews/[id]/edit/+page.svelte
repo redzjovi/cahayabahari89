@@ -29,11 +29,11 @@
 
 <svelte:head><title>{t().admin.editReview} — Admin</title></svelte:head>
 
-<section class="content-wrap max-w-3xl py-10">
-	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted underline hover:text-ink">&larr; {t().admin.reviewsTitle}</a>
-	<h1 class="mt-3 font-display text-3xl font-bold">{t().admin.editReview}</h1>
+<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
+	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.reviewsTitle}</a>
+	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editReview}</h1>
 	{#if loading}
-		<p class="mt-6 text-muted">…</p>
+		<p class="mt-6 text-muted-foreground">…</p>
 	{:else if error}
 		<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{error}</p>
 	{:else if review}

@@ -246,7 +246,7 @@
 	{#if !canView}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else if loading}
-		<div class="rounded-xl border bg-card p-6 text-sm text-muted">…</div>
+		<div class="rounded-xl border bg-card p-6 text-sm text-muted-foreground">…</div>
 	{:else if notFound}
 		<AdminEmptyState title="404" />
 	{:else}
@@ -274,7 +274,7 @@
 					<Input bind:value={fName} required minlength={2} />
 				</AdminFormField>
 				<AdminFormField label="Slug" hint={t().admin.slugAutoNote}>
-					<span class="block w-full rounded-lg border border-input bg-band px-3 py-2 font-mono text-sm text-muted">
+					<span class="block w-full rounded-lg border border-input bg-band px-3 py-2 font-mono text-sm text-muted-foreground">
 						{slugPreview || '—'}
 					</span>
 				</AdminFormField>

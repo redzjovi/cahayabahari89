@@ -8,12 +8,33 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
-	import AdminFilters from '$lib/components/AdminFilters.svelte';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
+	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
+	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { toast } from 'svelte-sonner';
 
 	type CatRow = { id: number; slug: string; name: string; status: string; products: number };
 
-	let notice = $state('');
-	let confirming: string | null = $state(null);
+	let confirming = $state<CatRow | null>(null);
+	let deleting = $state(false);
+	let selected = $state<number[]>([]);
+	let bulkConfirm = $state(false);
+	let bulkDeleting = $state(false);
+	let bulkError = $state('');
 	let fSlug = $state('');
 	let fName = $state('');
 	let fSlugDebounced = $state('');
@@ -97,6 +118,13 @@
 	const queryError = $derived(categoriesQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
 	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const allSelected = $derived(items.length > 0 && items.every((c) => selected.includes(c.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+
+	$effect(() => {
+		params;
+		selected = [];
+	});
 
 	$effect(() => {
 		if (!categoriesQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
@@ -157,19 +185,59 @@
 
 	async function remove(slug: string) {
 		errorMsg = '';
-		notice = '';
+		deleting = true;
 		try {
 			const res = await adminSession.api(`/api/admin/categories/${slug}`, { method: 'DELETE' });
 			if (!res.ok) {
 				errorMsg = apiError(await res.json());
-				confirming = null;
 				return;
 			}
-			notice = t().admin.saved;
 			confirming = null;
+			selected = selected.filter((id) => id !== (items.find((item) => item.slug === slug)?.id ?? -1));
+			toast.success(t().admin.saved);
 			queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
 		} catch {
 			errorMsg = t().admin.loadFail;
+		} finally {
+			deleting = false;
+		}
+	}
+
+	function toggleAll(checked: boolean) {
+		selected = checked ? items.map((item) => item.id) : [];
+	}
+
+	function toggleOne(id: number, checked: boolean) {
+		selected = checked ? [...selected, id] : selected.filter((item) => item !== id);
+	}
+
+	async function bulkRemove() {
+		bulkError = '';
+		bulkDeleting = true;
+		const targets = items.filter((item) => selected.includes(item.id));
+		const remaining = new Set(selected);
+		const failures: string[] = [];
+		try {
+			for (const category of targets) {
+				try {
+					const res = await adminSession.api(`/api/admin/categories/${category.slug}`, { method: 'DELETE' });
+					if (res.ok) remaining.delete(category.id);
+					else failures.push(category.name);
+				} catch {
+					failures.push(category.name);
+				}
+			}
+			selected = [...remaining];
+			if (failures.length) {
+				bulkError = `${t().admin.bulkDeleteFailed} ${failures.join(', ')}`;
+				return;
+			}
+			bulkConfirm = false;
+			selected = [];
+			toast.success(t().admin.saved);
+			queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
+		} finally {
+			bulkDeleting = false;
 		}
 	}
 
@@ -240,137 +308,172 @@
 
 <svelte:head><title>{t().admin.categoriesTitle} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-3xl font-bold">{t().admin.categoriesTitle}</h1>
-		<button type="button" onclick={() => goto(localize('/admin/categories/new', locale.current))} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">
-			+ {t().admin.newItem}
-		</button>
-	</div>
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
+	<AdminPageHeader title={t().admin.categoriesTitle}>
+		<Button href={localize('/admin/categories/new', locale.current)}>
+			<Plus class="size-4" />
+			{t().admin.newItem}
+		</Button>
+	</AdminPageHeader>
 
-	{#if displayError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{displayError}</p>{/if}
-	{#if notice}<p class="mt-4 rounded-lg bg-emerald-500/10 p-3 text-sm font-medium text-emerald-600">{notice}</p>{/if}
-	{#if isFetching && !loading}<p class="mt-2 text-xs text-muted">Updating…</p>{/if}
+	{#if displayError}
+		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{displayError}</p>
+	{/if}
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.roleSlug}</span>
-				<input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.roleSlug} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.categoryName}</span>
-				<input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.categoryName} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.statusCol}</span>
-				<select bind:value={fStatus} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold text-ink">
-					<option value="all">{t().admin.statusAll}</option>
-					<option value="active">{t().admin.active}</option>
-					<option value="draft">{t().admin.draft}</option>
-				</select>
-			</label>
-		</AdminFilters>
+		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
+			<Input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.roleSlug} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.categoryName} class="h-8 w-full sm:w-48" />
+			<AdminFacetedFilter
+				title={t().admin.statusCol}
+				values={fStatus === 'all' ? [] : [fStatus]}
+				multiple={false}
+				options={[
+					{ value: 'active', label: t().admin.active },
+					{ value: 'draft', label: t().admin.draft }
+				]}
+				onChange={(values) => {
+					fStatus = values[0] ?? 'all';
+					applyFilters();
+				}}
+			/>
+			{#if isFetching && !loading}
+				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
+			{/if}
+		</AdminTableToolbar>
 
-		{#if loading}
-			<p class="mt-6 text-muted">…</p>
-		{:else if items.length === 0}
-			<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.noResults}</p>
-		{:else}
-			<div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-				<table class="w-full min-w-[640px] text-left text-sm">
-					<thead>
-						<tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
-							<th class="px-4 py-3" aria-sort={ariaSort('slug')}>
-								<button
-									type="button"
-									onclick={() => toggleSort('slug')}
-									aria-label={sortLabel('slug', t().admin.roleSlug)}
-									class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'slug' ? 'text-ink' : ''}"
-								>
-									<span>{t().admin.roleSlug}</span>
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[720px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head class="w-10 pr-0">
+								<Checkbox
+									checked={allSelected}
+									indeterminate={someSelected}
+									onCheckedChange={(checked) => toggleAll(checked === true)}
+									aria-label={t().admin.selectAll}
+								/>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('slug')}>
+								<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.roleSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
+									{t().admin.roleSlug}
 									<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
 								</button>
-							</th>
-							<th class="px-4 py-3" aria-sort={ariaSort('name')}>
-								<button
-									type="button"
-									onclick={() => toggleSort('name')}
-									aria-label={sortLabel('name', t().admin.categoryName)}
-									class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'name' ? 'text-ink' : ''}"
-								>
-									<span>{t().admin.categoryName}</span>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('name')}>
+								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.categoryName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+									{t().admin.categoryName}
 									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
 								</button>
-							</th>
-							<th class="px-4 py-3" aria-sort={ariaSort('products')}>
-								<button
-									type="button"
-									onclick={() => toggleSort('products')}
-									aria-label={sortLabel('products', t().admin.usedBy)}
-									class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'products' ? 'text-ink' : ''}"
-								>
-									<span>{t().admin.usedBy}</span>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('products')}>
+								<button type="button" onclick={() => toggleSort('products')} aria-label={sortLabel('products', t().admin.usedBy)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'products' ? 'text-foreground' : ''}">
+									{t().admin.usedBy}
 									<span class="text-[10px] {sortKey === 'products' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('products')}</span>
 								</button>
-							</th>
-							<th class="px-4 py-3" aria-sort={ariaSort('status')}>
-								<button
-									type="button"
-									onclick={() => toggleSort('status')}
-									aria-label={sortLabel('status', t().admin.statusCol)}
-									class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'status' ? 'text-ink' : ''}"
-								>
-									<span>{t().admin.statusCol}</span>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('status')}>
+								<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.statusCol)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
+									{t().admin.statusCol}
 									<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
 								</button>
-							</th>
-							<th class="px-4 py-3">{t().admin.actions}</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-line">
-						{#each items as c}
-							<tr>
-								<td class="px-4 py-2.5 font-mono text-[13px] font-semibold">{c.slug}</td>
-								<td class="px-4 py-2.5">{c.name}</td>
-								<td class="px-4 py-2.5 font-bold">{c.products}</td>
-								<td class="px-4 py-2.5">
-									<span class="rounded-full px-2.5 py-0.5 text-xs font-bold {c.status === 'active' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-500'}">
-										{c.status === 'active' ? t().admin.active : t().admin.draft}
-									</span>
-								</td>
-								<td class="px-4 py-2.5">
-									<div class="flex gap-1.5">
-										<a href={localize(`/admin/categories/${c.slug}/edit`, locale.current)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.editItem}</a>
-										{#if confirming === c.slug}
-											<button type="button" onclick={() => remove(c.slug)} class="rounded-full bg-red-500 px-3 py-1 text-xs font-bold text-white">{t().admin.yesDelete}</button>
-											<button type="button" onclick={() => (confirming = null)} class="rounded-full border border-line px-3 py-1 text-xs font-bold">{t().admin.cancel}</button>
-										{:else}
-											<button type="button" onclick={() => (confirming = c.slug)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.delete}</button>
-										{/if}
-									</div>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+							</Table.Head>
+							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+						{:else if items.length === 0}
+							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+						{:else}
+							{#each items as c (c.id)}
+								<Table.Row>
+									<Table.Cell class="pr-0">
+										<Checkbox checked={selected.includes(c.id)} onCheckedChange={(checked) => toggleOne(c.id, checked === true)} aria-label={c.name} />
+									</Table.Cell>
+									<Table.Cell class="font-mono text-xs font-medium">{c.slug}</Table.Cell>
+									<Table.Cell>{c.name}</Table.Cell>
+									<Table.Cell class="font-medium">{c.products}</Table.Cell>
+									<Table.Cell>
+										<AdminStatusBadge status={c.status} label={c.status === 'active' ? t().admin.active : t().admin.draft} />
+									</Table.Cell>
+									<Table.Cell class="text-right">
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => goto(localize(`/admin/categories/${c.slug}/edit`, locale.current))}>
+													<Pencil class="size-4" />
+													{t().admin.editItem}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item variant="destructive" onSelect={() => { errorMsg = ''; confirming = c; }}>
+													<Trash2 class="size-4" />
+													{t().admin.delete}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
 			</div>
-			<div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-				<span>{items.length} / {total}</span>
-				<span class="ml-auto flex items-center gap-2">
-					<label class="flex items-center gap-1.5">
-						<span>{t().admin.perPage}</span>
-						<select value={pageSize} onchange={(e) => setPageSize(Number((e.currentTarget as HTMLSelectElement).value))} class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink">
-							{#each PAGE_SIZES as s}<option value={s}>{s}</option>{/each}
-						</select>
-					</label>
-					<button type="button" onclick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.prev}</button>
-					<span>{t().admin.page} {currentPage} {t().admin.of} {pageCount}</span>
-					<button type="button" onclick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.next}</button>
-				</span>
-			</div>
-		{/if}
+		</div>
+
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={setPage}
+			onPageSize={setPageSize}
+		/>
 	{/if}
-</section>
+</div>
+
+<AdminConfirmDialog
+	open={confirming !== null}
+	title={t().admin.confirmDeleteCategory}
+	description={confirming ? confirming.name : ''}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={deleting}
+	error={errorMsg}
+	onOpenChange={(open) => { if (!open) { confirming = null; errorMsg = ''; } }}
+	onConfirm={() => confirming && void remove(confirming.slug)}
+/>
+
+<AdminConfirmDialog
+	open={bulkConfirm}
+	title={t().admin.confirmDeleteSelected}
+	description={`${selected.length} ${t().admin.selected}`}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={bulkDeleting}
+	error={bulkError}
+	onOpenChange={(open) => { if (!open) { bulkConfirm = false; bulkError = ''; } }}
+	onConfirm={() => void bulkRemove()}
+/>
+
+<AdminBulkActions count={selected.length} entityName={t().admin.categoriesTitle} onClear={() => (selected = [])}>
+	<Button
+		variant="destructive"
+		size="icon-sm"
+		class="size-8"
+		onclick={() => { bulkError = ''; bulkConfirm = true; }}
+		aria-label={t().admin.deleteSelected}
+		title={t().admin.deleteSelected}
+	>
+		<Trash2 class="size-4" />
+	</Button>
+</AdminBulkActions>

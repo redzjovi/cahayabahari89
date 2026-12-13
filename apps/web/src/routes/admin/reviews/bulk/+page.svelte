@@ -335,22 +335,22 @@
 
 <svelte:head><title>{t().admin.bulkTitle} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted underline hover:text-ink">&larr; {t().admin.reviewsTitle}</a>
-	<h1 class="mt-3 font-display text-3xl font-bold">{t().admin.bulkTitle}</h1>
-	<p class="mt-1 text-sm text-muted">{t().admin.bulkSub}</p>
+<section class="w-full space-y-4 px-4 py-6 lg:px-8">
+	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.reviewsTitle}</a>
+	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.bulkTitle}</h1>
+	<p class="mt-1 text-sm text-muted-foreground">{t().admin.bulkSub}</p>
 
 	{#if notice}<p class="mt-4 rounded-lg bg-amber-500/10 p-3 text-sm font-medium text-amber-700">{notice}</p>{/if}
 	{#if loadError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{loadError}</p>{/if}
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<p class="mt-6 rounded-xl border p-6 text-muted-foreground">{t().admin.noAccess}</p>
 	{:else}
 		<!-- Filters -->
-		<div class="mt-6 rounded-card border border-line bg-surface p-3 shadow-card">
+		<div class="mt-6 rounded-xl border border bg-card p-3">
 			<div class="flex flex-wrap items-end gap-3">
 				<div class="w-full sm:w-64">
-					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewProduct}</span>
+					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t().admin.reviewProduct}</span>
 					<MultiCombobox
 						options={productOptions}
 						selected={selectedProducts}
@@ -362,7 +362,7 @@
 					/>
 				</div>
 				<div class="w-full sm:w-48">
-					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.reviewSource}</span>
+					<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t().admin.reviewSource}</span>
 					<MultiCombobox
 						options={sourceOptions}
 						selected={selectedSources}
@@ -377,21 +377,21 @@
 					type="button"
 					onclick={() => void loadReviews(true)}
 					disabled={loading || !selectedProducts.length}
-					class="ml-auto rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110 disabled:opacity-50"
+					class="ml-auto rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
 				>{loading ? t().admin.saving : t().admin.loadReviews}</button>
 			</div>
 			{#if loaded}
-				<p class="mt-2 text-xs text-muted"><b class="text-ink">{total}</b> {t().detail.reviews} · {groups.length} {t().admin.reviewProduct}</p>
+				<p class="mt-2 text-xs text-muted-foreground"><b class="text-foreground">{total}</b> {t().detail.reviews} · {groups.length} {t().admin.reviewProduct}</p>
 			{/if}
 		</div>
 
 		{#if !loaded}
-			<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.bulkEmpty}</p>
+			<p class="mt-6 rounded-xl border border-dashed p-6 text-center text-muted-foreground">{t().admin.bulkEmpty}</p>
 		{:else}
 			<h2 class="mt-6 font-display text-xl font-bold">{t().admin.reviewsTitle}</h2>
 			<div class="mt-3 grid gap-4">
 				{#each groups as group (group.productId)}
-					<section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+					<section class="overflow-hidden rounded-xl border border bg-card">
 						<header class="flex flex-wrap items-center gap-3 border-b border-line bg-band/50 px-4 py-3">
 							<button
 								type="button"
@@ -399,19 +399,19 @@
 								aria-expanded={!group.collapsed}
 								class="flex min-w-0 items-center gap-2 text-left"
 							>
-								<span class="text-muted" aria-hidden="true">{group.collapsed ? '▸' : '▾'}</span>
+								<span class="text-muted-foreground" aria-hidden="true">{group.collapsed ? '▸' : '▾'}</span>
 								<span class="truncate font-display text-base font-bold">{group.productName}</span>
-								<span class="whitespace-nowrap text-xs text-muted">{group.rows.filter((r) => !r.deleted).length} {t().detail.reviews}</span>
+								<span class="whitespace-nowrap text-xs text-muted-foreground">{group.rows.filter((r) => !r.deleted).length} {t().detail.reviews}</span>
 							</button>
 							<span class="grow"></span>
 							{#if canWrite}
-								<button type="button" onclick={() => addReview(group)} class="rounded-full border border-line px-3 py-1.5 text-xs font-bold transition hover:border-brand">{t().admin.addReview}</button>
+								<button type="button" onclick={() => addReview(group)} class="rounded-lg border px-3 py-1.5 text-xs font-bold transition hover:border-ring">{t().admin.addReview}</button>
 							{/if}
 						</header>
 						{#if !group.collapsed}
 							<div class="grid gap-3 p-3">
 								{#if group.rows.length === 0}
-									<p class="rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted">{t().admin.bulkNoReviews}</p>
+									<p class="rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted-foreground">{t().admin.bulkNoReviews}</p>
 								{/if}
 								{#each group.rows as row (row.key)}
 									<ReviewBulkRow {row} onDelete={() => deleteRow(group, row)} onUndo={() => undoRow(row)} />
@@ -428,25 +428,25 @@
 						type="button"
 						onclick={() => void loadReviews(false)}
 						disabled={loadingMore}
-						class="rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-brand disabled:opacity-50"
+						class="rounded-lg border px-4 py-2 text-sm font-medium transition hover:border-ring disabled:opacity-50"
 					>{loadingMore ? '…' : t().admin.loadMore}</button>
 				</div>
 			{/if}
 
 			{#if canWrite}
-				<div class="sticky bottom-4 mt-5 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
-					<span class="text-sm text-muted">
-						<b class="text-ink">{changes.create}</b> {t().admin.newReviewBadge} ·
-						<b class="text-ink">{changes.update}</b> {t().admin.changedBadge} ·
+				<div class="sticky bottom-4 mt-5 flex flex-wrap items-center gap-3 rounded-xl border border bg-card px-4 py-3">
+					<span class="text-sm text-muted-foreground">
+						<b class="text-foreground">{changes.create}</b> {t().admin.newReviewBadge} ·
+						<b class="text-foreground">{changes.update}</b> {t().admin.changedBadge} ·
 						<b class="text-red-500">{changes.remove}</b> {t().admin.deletedBadge}
 					</span>
 					<span class="grow"></span>
-					<button type="button" onclick={discard} class="rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-brand">{t().admin.discard}</button>
+					<button type="button" onclick={discard} class="rounded-lg border px-4 py-2 text-sm font-medium transition hover:border-ring">{t().admin.discard}</button>
 					<button
 						type="button"
 						onclick={saveAll}
 						disabled={saving || changes.total === 0}
-						class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110 disabled:opacity-50"
+						class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
 					>{saving ? t().admin.saving : t().admin.saveAll}</button>
 				</div>
 			{/if}

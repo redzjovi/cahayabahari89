@@ -183,7 +183,7 @@
 					<Input bind:value={fName} required minlength={2} />
 				</AdminFormField>
 				<AdminFormField label="Slug" hint={t().admin.slugAutoNote}>
-					<span class="block w-full rounded-lg border border-input bg-band px-3 py-2 font-mono text-sm text-muted">
+					<span class="block w-full rounded-lg border border-input bg-band px-3 py-2 font-mono text-sm text-muted-foreground">
 						{slugPreview || '—'}<span class="text-accent-strong">-id</span>
 					</span>
 				</AdminFormField>

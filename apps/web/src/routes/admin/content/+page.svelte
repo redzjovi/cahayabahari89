@@ -326,12 +326,12 @@
 
 <svelte:head><title>{t().admin.contentTitle} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
+<section class="w-full space-y-4 px-4 py-6 lg:px-8">
 	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-3xl font-bold">{t().admin.contentTitle}</h1>
+		<h1 class="text-2xl font-bold tracking-tight">{t().admin.contentTitle}</h1>
 		<div class="flex flex-wrap gap-2">
-			<a href={viewHref} target="_blank" rel="noreferrer" class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand">{t().admin.viewPage} ↗</a>
-			<button type="button" onclick={save} disabled={saving || loading} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110 disabled:opacity-60">
+			<a href={viewHref} target="_blank" rel="noreferrer" class="rounded-lg border px-4 py-2 text-sm font-medium hover:border-ring">{t().admin.viewPage} ↗</a>
+			<button type="button" onclick={save} disabled={saving || loading} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-60">
 				{saving ? t().admin.saving : t().admin.save}
 			</button>
 		</div>
@@ -341,7 +341,7 @@
 	{#if notice}<p class="mt-4 rounded-lg bg-emerald-500/10 p-3 text-sm font-medium text-emerald-600">{notice}</p>{/if}
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<p class="mt-6 rounded-xl border p-6 text-muted-foreground">{t().admin.noAccess}</p>
 	{:else}
 		<div class="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={t().admin.pageCol}>
 			{#each PAGES as p}
@@ -349,43 +349,43 @@
 					type="button"
 					onclick={() => switchPage(p)}
 					aria-pressed={activePage === p}
-					class="rounded-full border px-4 py-1.5 text-sm font-bold transition {activePage === p ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand'}"
+					class="rounded-full border px-4 py-1.5 text-sm font-bold transition {activePage === p ? 'border-ring bg-primary text-primary-foreground' : 'border-line hover:border-ring'}"
 				>{PAGE_LABEL[p]}</button>
 			{/each}
-			<span class="ml-2 flex items-center gap-1 rounded-full border border-line p-1 text-xs font-bold" role="group" aria-label={t().admin.localeCol}>
+			<span class="ml-2 flex items-center gap-1 rounded-lg border p-1 text-xs font-bold" role="group" aria-label={t().admin.localeCol}>
 				{#each [{ id: 'id', label: 'ID' }, { id: 'en', label: 'EN' }] as l}
 					<button
 						type="button"
 						aria-pressed={activeLocale === l.id}
 						onclick={() => switchLocale(l.id as 'id' | 'en')}
-						class="rounded-full px-2.5 py-1 transition {activeLocale === l.id ? 'bg-brand text-brand-ink' : 'text-muted hover:text-ink'}"
+						class="rounded-full px-2.5 py-1 transition {activeLocale === l.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}"
 					>{l.label}</button>
 				{/each}
 			</span>
 			{#if activeLocale === 'en'}
-				<button type="button" onclick={copyIdToEn} class="rounded-full border border-line px-4 py-1.5 text-xs font-bold hover:border-brand">{t().admin.copyIdToEn}</button>
+				<button type="button" onclick={copyIdToEn} class="rounded-lg border px-4 py-1.5 text-xs font-bold hover:border-ring">{t().admin.copyIdToEn}</button>
 				{#if missingEn > 0}<span class="text-xs font-bold text-amber-600">{t().admin.missingEn}: {missingEn}</span>{/if}
 			{:else}
-				<span class="text-xs text-muted">{t().admin.fallbackNote}</span>
+				<span class="text-xs text-muted-foreground">{t().admin.fallbackNote}</span>
 			{/if}
 		</div>
 
 		{#if activePage === 'home'}
-			<div class="mt-6 rounded-card border border-line bg-surface p-5 shadow-card">
+			<div class="mt-6 rounded-xl border border bg-card p-5">
 				<div class="flex flex-wrap items-baseline justify-between gap-2">
 					<h2 class="text-sm font-bold">{t().admin.brandingTitle}</h2>
-					<p class="text-xs text-muted">{t().admin.brandingNote}</p>
+					<p class="text-xs text-muted-foreground">{t().admin.brandingNote}</p>
 				</div>
 				<div class="mt-4 grid gap-4 md:grid-cols-2">
 					<div class="rounded-lg border border-line bg-bg p-4">
-						<h3 class="text-xs font-bold uppercase tracking-wide text-muted">{t().admin.logoLabel}</h3>
+						<h3 class="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t().admin.logoLabel}</h3>
 						{#if brand.logoUrl}
-							<div class="mt-3 flex min-h-16 items-center rounded-lg border border-line bg-surface p-3">
+							<div class="mt-3 flex min-h-16 items-center rounded-lg border border bg-card p-3">
 								<img src={brand.logoUrl} alt="Cahaya Bahari 89" class="h-10 w-auto mix-blend-multiply" />
 							</div>
 						{/if}
 						<div class="mt-3 flex flex-wrap items-center gap-2">
-							<label class="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-ink transition hover:brightness-110 {brandBusy === 'logo' ? 'opacity-60' : ''}">
+							<label class="cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:brightness-110 {brandBusy === 'logo' ? 'opacity-60' : ''}">
 								{brandBusy === 'logo' ? t().admin.uploading : t().admin.uploadImages}
 								<input
 									type="file"
@@ -396,21 +396,21 @@
 								/>
 							</label>
 							{#if brand.logoUrl}
-								<button type="button" onclick={() => removeBrand('logo')} disabled={brandBusy !== null} class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand disabled:opacity-50">{t().admin.removeImage}</button>
+								<button type="button" onclick={() => removeBrand('logo')} disabled={brandBusy !== null} class="rounded-lg border px-4 py-2 text-sm font-medium hover:border-ring disabled:opacity-50">{t().admin.removeImage}</button>
 							{/if}
 						</div>
-						<p class="mt-2 text-xs text-muted">{t().admin.logoHint}</p>
+						<p class="mt-2 text-xs text-muted-foreground">{t().admin.logoHint}</p>
 					</div>
 					<div class="rounded-lg border border-line bg-bg p-4">
-						<h3 class="text-xs font-bold uppercase tracking-wide text-muted">{t().admin.faviconLabel}</h3>
+						<h3 class="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t().admin.faviconLabel}</h3>
 						{#if brand.faviconUrl}
-							<div class="mt-3 flex min-h-16 items-end gap-4 rounded-lg border border-line bg-surface p-3">
+							<div class="mt-3 flex min-h-16 items-end gap-4 rounded-lg border border bg-card p-3">
 								<img src={brand.faviconUrl} alt="" class="h-16 w-16 rounded border border-line object-contain" />
 								<img src={brand.faviconUrl} alt="" class="h-4 w-4 object-contain" />
 							</div>
 						{/if}
 						<div class="mt-3 flex flex-wrap items-center gap-2">
-							<label class="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-ink transition hover:brightness-110 {brandBusy === 'favicon' ? 'opacity-60' : ''}">
+							<label class="cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:brightness-110 {brandBusy === 'favicon' ? 'opacity-60' : ''}">
 								{brandBusy === 'favicon' ? t().admin.uploading : t().admin.uploadImages}
 								<input
 									type="file"
@@ -421,33 +421,33 @@
 								/>
 							</label>
 							{#if brand.faviconUrl}
-								<button type="button" onclick={() => removeBrand('favicon')} disabled={brandBusy !== null} class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand disabled:opacity-50">{t().admin.removeImage}</button>
+								<button type="button" onclick={() => removeBrand('favicon')} disabled={brandBusy !== null} class="rounded-lg border px-4 py-2 text-sm font-medium hover:border-ring disabled:opacity-50">{t().admin.removeImage}</button>
 							{/if}
 						</div>
-						<p class="mt-2 text-xs text-muted">{t().admin.faviconHint}</p>
+						<p class="mt-2 text-xs text-muted-foreground">{t().admin.faviconHint}</p>
 					</div>
 				</div>
 			</div>
 		{/if}
 
 		{#if loading}
-			<p class="mt-6 text-muted">…</p>
+			<p class="mt-6 text-muted-foreground">…</p>
 		{:else}
 			<div class="mt-4 grid gap-4">
 				{#each rows as r}
-					<div class="rounded-card border border-line bg-surface p-5 shadow-card">
+					<div class="rounded-xl border border bg-card p-5">
 						<div class="flex items-baseline justify-between gap-2">
 							<h3 class="text-sm font-bold capitalize">{prettyKey(r.key)}</h3>
-							<span class="font-mono text-[11px] text-muted">{r.key}</span>
+							<span class="font-mono text-[11px] text-muted-foreground">{r.key}</span>
 						</div>
 						{#if r.kind === 'image'}
 							{@const imgVal = (activeLocale === 'id' ? r.idImage : r.enImage).trim()}
 							{#if imgVal}
 								<img src={imgVal} alt={r.key} class="mt-3 aspect-[4/3] w-full max-w-sm rounded-lg border border-line object-cover" loading="lazy" />
-								<p class="mt-1 truncate font-mono text-[11px] text-muted">{imgVal}</p>
+								<p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">{imgVal}</p>
 							{/if}
 							<div class="mt-3 flex flex-wrap items-center gap-2">
-								<label class="cursor-pointer rounded-full bg-brand px-4 py-2 text-sm font-bold text-brand-ink transition hover:brightness-110 {r.uploading ? 'opacity-60' : ''}">
+								<label class="cursor-pointer rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:brightness-110 {r.uploading ? 'opacity-60' : ''}">
 									{r.uploading ? t().admin.uploading : t().admin.uploadImages}
 									<input
 										type="file"
@@ -458,10 +458,10 @@
 									/>
 								</label>
 								{#if imgVal}
-									<button type="button" onclick={() => removeImage(r)} disabled={r.uploading} class="rounded-full border border-line px-4 py-2 text-sm font-bold hover:border-brand disabled:opacity-50">{t().admin.removeImage}</button>
+									<button type="button" onclick={() => removeImage(r)} disabled={r.uploading} class="rounded-lg border px-4 py-2 text-sm font-medium hover:border-ring disabled:opacity-50">{t().admin.removeImage}</button>
 								{/if}
 							</div>
-							<p class="mt-2 text-xs text-muted">{t().admin.uploadHint}</p>
+							<p class="mt-2 text-xs text-muted-foreground">{t().admin.uploadHint}</p>
 						{:else if r.kind === 'csv'}
 							<textarea
 								value={activeLocale === 'id' ? r.idBody : r.enBody}
@@ -470,9 +470,9 @@
 								spellcheck="false"
 								class="mt-3 w-full rounded-lg border px-4 py-2.5 font-mono text-sm font-normal"
 							></textarea>
-							<p class="mt-1 text-xs text-muted">{CSV_HINT} — {csvCount(r)} rows</p>
+							<p class="mt-1 text-xs text-muted-foreground">{CSV_HINT} — {csvCount(r)} rows</p>
 							{#if activeLocale === 'en'}
-								<p class="mt-2 text-xs text-muted">ID: {(r.idBody || '—').slice(0, 160)}</p>
+								<p class="mt-2 text-xs text-muted-foreground">ID: {(r.idBody || '—').slice(0, 160)}</p>
 								{#if !r.enBody.trim() && r.idBody.trim()}
 									<p class="mt-1 text-xs font-bold text-amber-600">○ Showing ID fallback</p>
 								{/if}
@@ -484,7 +484,7 @@
 								class="mt-3 w-full rounded-lg border px-4 py-2.5 font-normal"
 							/>
 							{#if activeLocale === 'en'}
-								<p class="mt-2 text-xs text-muted">ID: {(r.idBody || '—').slice(0, 160)}</p>
+								<p class="mt-2 text-xs text-muted-foreground">ID: {(r.idBody || '—').slice(0, 160)}</p>
 								{#if !r.enBody.trim() && r.idBody.trim()}
 									<p class="mt-1 text-xs font-bold text-amber-600">○ Showing ID fallback</p>
 								{/if}
@@ -497,7 +497,7 @@
 								class="mt-3 w-full rounded-lg border px-4 py-2.5 font-normal"
 							></textarea>
 							{#if activeLocale === 'en'}
-								<p class="mt-2 text-xs text-muted">ID: {(r.idBody || '—').slice(0, 160)}</p>
+								<p class="mt-2 text-xs text-muted-foreground">ID: {(r.idBody || '—').slice(0, 160)}</p>
 								{#if !r.enBody.trim() && r.idBody.trim()}
 									<p class="mt-1 text-xs font-bold text-amber-600">○ Showing ID fallback</p>
 								{/if}

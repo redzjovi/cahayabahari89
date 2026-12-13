@@ -55,9 +55,9 @@
 	</div>
 	{@render children()}
 {:else if !checked}
-	<div class="px-4 py-16 text-center text-muted">…</div>
+	<div class="px-4 py-16 text-center text-muted-foreground">…</div>
 {:else if !authed}
-	<div class="px-4 py-16 text-center text-muted">{t().admin.loadFail}</div>
+	<div class="px-4 py-16 text-center text-muted-foreground">{t().admin.loadFail}</div>
 {:else}
 	<Sidebar.Provider style="--sidebar-width: 17rem; --header-height: 4rem">
 		<AdminSidebar />
@@ -72,7 +72,7 @@
 					<Button
 						variant="outline"
 						size="sm"
-						class="h-8 gap-2 text-muted"
+						class="h-8 gap-2 text-muted-foreground"
 						onclick={() => (commandOpen = true)}
 					>
 						<Search class="size-4" />

@@ -8,7 +8,24 @@
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
-	import AdminFilters from '$lib/components/AdminFilters.svelte';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
+	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import UserX from '@lucide/svelte/icons/user-x';
+	import UserCheck from '@lucide/svelte/icons/user-check';
+	import { toast } from 'svelte-sonner';
 
 	type UserRow = { id: number; email: string; name: string; status: string; roles: string[]; createdAt?: string | null };
 
@@ -37,6 +54,8 @@
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 	let authed = $state(false);
+	let selected = $state<number[]>([]);
+	let bulkUpdating = $state(false);
 
 	const canView = $derived(adminSession.can('users.manage'));
 	const queryClient = useQueryClient();
@@ -75,6 +94,45 @@
 	const queryError = $derived(usersQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(queryError);
 	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const allSelected = $derived(items.length > 0 && items.every((u) => selected.includes(u.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+	$effect(() => { params; selected = []; });
+
+	function toggleAll(checked: boolean) {
+		selected = checked ? items.map((item) => item.id) : [];
+	}
+
+	function toggleOne(id: number, checked: boolean) {
+		selected = checked ? [...selected, id] : selected.filter((item) => item !== id);
+	}
+
+	async function bulkStatus(status: 'active' | 'suspended') {
+		bulkUpdating = true;
+		const targets = items.filter((item) => selected.includes(item.id) && item.status !== status);
+		const failures: string[] = [];
+		try {
+			for (const user of targets) {
+				try {
+					const res = await adminSession.api(`/api/admin/users/${user.id}`, {
+						method: 'PATCH',
+						body: JSON.stringify({ status })
+					});
+					if (!res.ok) failures.push(user.email);
+				} catch {
+					failures.push(user.email);
+				}
+			}
+			if (failures.length) {
+				toast.error(`${t().admin.bulkUpdateFailed} ${failures.join(', ')}`);
+			} else {
+				toast.success(t().admin.saved);
+			}
+			selected = [];
+			queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+		} finally {
+			bulkUpdating = false;
+		}
+	}
 
 	$effect(() => {
 		if (!usersQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
@@ -176,13 +234,8 @@
 		const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return value;
-		return d.toLocaleString(locale.current === 'id' ? 'id-ID' : 'en-US', {
-			year: 'numeric',
-			month: 'short',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 	}
 
 	async function setPage(p: number) {
@@ -207,134 +260,148 @@
 
 <svelte:head><title>{t().admin.users} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-3xl font-bold">{t().admin.users}</h1>
-		<button type="button" onclick={() => goto(localize('/admin/users/new', locale.current))} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">
-			+ {t().admin.newItem}
-		</button>
-	</div>
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
+	<AdminPageHeader title={t().admin.users}>
+		<Button href={localize('/admin/users/new', locale.current)}>
+			<Plus class="size-4" />
+			{t().admin.newItem}
+		</Button>
+	</AdminPageHeader>
 
-	{#if displayError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{displayError}</p>{/if}
-	{#if isFetching && !loading}<p class="mt-2 text-xs text-muted">Updating…</p>{/if}
+	{#if displayError}
+		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{displayError}</p>
+	{/if}
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.email}</span>
-				<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.name}</span>
-				<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.status}</span>
-				<select bind:value={fStatus} onchange={() => applyFilters()} class="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm font-bold text-ink">
-					<option value="all">{t().admin.statusAll}</option>
-					<option value="active">{t().admin.active}</option>
-					<option value="suspended">{t().admin.suspended}</option>
-				</select>
-			</label>
-		</AdminFilters>
+		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
+			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
+			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-40" />
+			<AdminFacetedFilter
+				title={t().admin.status}
+				values={fStatus === 'all' ? [] : [fStatus]}
+				multiple={false}
+				options={[
+					{ value: 'active', label: t().admin.active },
+					{ value: 'suspended', label: t().admin.suspended }
+				]}
+				onChange={(values) => {
+					fStatus = (values[0] as 'active' | 'suspended') ?? 'all';
+					void applyFilters();
+				}}
+			/>
+			{#if isFetching && !loading}
+				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
+			{/if}
+		</AdminTableToolbar>
 
-		{#if loading}
-			<p class="mt-6 text-muted">…</p>
-		{:else if items.length === 0}
-			<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.noResults}</p>
-		{:else}
-			<div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-			<table class="w-full min-w-[640px] text-left text-sm">
-				<thead>
-					<tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
-						<th class="px-4 py-3" aria-sort={ariaSort('email')}>
-							<button
-								type="button"
-								onclick={() => toggleSort('email')}
-								aria-label={sortLabel('email', t().admin.email)}
-								class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'email' ? 'text-ink' : ''}"
-							>
-								<span>{t().admin.email}</span>
-								<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
-							</button>
-						</th>
-						<th class="px-4 py-3" aria-sort={ariaSort('name')}>
-							<button
-								type="button"
-								onclick={() => toggleSort('name')}
-								aria-label={sortLabel('name', t().admin.name)}
-								class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'name' ? 'text-ink' : ''}"
-							>
-								<span>{t().admin.name}</span>
-								<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-							</button>
-						</th>
-						<th class="px-4 py-3">{t().admin.editRoles}</th>
-						<th class="px-4 py-3" aria-sort={ariaSort('status')}>
-							<button
-								type="button"
-								onclick={() => toggleSort('status')}
-								aria-label={sortLabel('status', t().admin.status)}
-								class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'status' ? 'text-ink' : ''}"
-							>
-								<span>{t().admin.status}</span>
-								<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
-							</button>
-						</th>
-						<th class="px-4 py-3" aria-sort={ariaSort('created')}>
-							<button
-								type="button"
-								onclick={() => toggleSort('created')}
-								aria-label={sortLabel('created', t().admin.createdAt)}
-								class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'created' ? 'text-ink' : ''}"
-							>
-								<span>{t().admin.createdAt}</span>
-								<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
-							</button>
-						</th>
-						<th class="px-4 py-3">{t().admin.actions}</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-line">
-					{#each items as u}
-						<tr>
-							<td class="px-4 py-2.5 font-semibold">{u.email}</td>
-							<td class="px-4 py-2.5">{u.name}</td>
-							<td class="px-4 py-2.5">
-								<div class="flex flex-wrap gap-1.5">
-									{#each u.roles as r}<span class="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-strong">{r}</span>{:else}<span class="text-xs text-muted">—</span>{/each}
-								</div>
-							</td>
-							<td class="px-4 py-2.5">
-								<span class="rounded-full px-2.5 py-0.5 text-xs font-bold {u.status === 'active' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-500'}">
-									{u.status === 'active' ? t().admin.active : t().admin.suspended}
-								</span>
-							</td>
-							<td class="px-4 py-2.5 text-xs text-muted">{formatDateTime(u.createdAt ?? null)}</td>
-							<td class="px-4 py-2.5">
-								<a href={localize(`/admin/users/${u.id}/edit`, locale.current)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.editItem}</a>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[860px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head class="w-10 pr-0">
+								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('email')}>
+								<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
+									{t().admin.email}
+									<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('name')}>
+								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+									{t().admin.name}
+									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head>{t().admin.editRoles}</Table.Head>
+							<Table.Head aria-sort={ariaSort('status')}>
+								<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.status)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
+									{t().admin.status}
+									<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('created')}>
+								<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
+									{t().admin.createdAt}
+									<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+						{:else if items.length === 0}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+						{:else}
+							{#each items as u (u.id)}
+								<Table.Row>
+									<Table.Cell class="pr-0">
+										<Checkbox checked={selected.includes(u.id)} onCheckedChange={(checked) => toggleOne(u.id, checked === true)} aria-label={u.email} />
+									</Table.Cell>
+									<Table.Cell class="font-medium">{u.email}</Table.Cell>
+									<Table.Cell>{u.name}</Table.Cell>
+									<Table.Cell>
+										<div class="flex flex-wrap gap-1">
+											{#each u.roles as role (role)}
+												<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{role}</span>
+											{:else}
+												<span class="text-xs text-muted-foreground">—</span>
+											{/each}
+										</div>
+									</Table.Cell>
+									<Table.Cell>
+										<AdminStatusBadge
+											status={u.status}
+											label={u.status === 'active' ? t().admin.active : t().admin.suspended}
+										/>
+									</Table.Cell>
+									<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(u.createdAt ?? null)}</Table.Cell>
+									<Table.Cell class="text-right">
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => goto(localize(`/admin/users/${u.id}/edit`, locale.current))}>
+													<Pencil class="size-4" />
+													{t().admin.editItem}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
+			</div>
 		</div>
-		<div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-			<span>{items.length} / {total}</span>
-			<span class="ml-auto flex items-center gap-2">
-				<label class="flex items-center gap-1.5">
-					<span>{t().admin.perPage}</span>
-					<select value={pageSize} onchange={(e) => setPageSize(Number((e.currentTarget as HTMLSelectElement).value))} class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink">
-						{#each PAGE_SIZES as s}<option value={s}>{s}</option>{/each}
-					</select>
-				</label>
-				<button type="button" onclick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.prev}</button>
-				<span>{t().admin.page} {currentPage} {t().admin.of} {pageCount}</span>
-				<button type="button" onclick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.next}</button>
-			</span>
-		</div>
+
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={setPage}
+			onPageSize={setPageSize}
+		/>
 	{/if}
-	{/if}
-</section>
+</div>
+
+<AdminBulkActions count={selected.length} entityName={t().admin.users} onClear={() => (selected = [])}>
+	<Button variant="outline" size="icon-sm" class="size-8" disabled={bulkUpdating} onclick={() => void bulkStatus('suspended')} aria-label={t().admin.suspend} title={t().admin.suspend}>
+		<UserX class="size-4" />
+	</Button>
+	<Button variant="outline" size="icon-sm" class="size-8" disabled={bulkUpdating} onclick={() => void bulkStatus('active')} aria-label={t().admin.reactivate} title={t().admin.reactivate}>
+		<UserCheck class="size-4" />
+	</Button>
+</AdminBulkActions>

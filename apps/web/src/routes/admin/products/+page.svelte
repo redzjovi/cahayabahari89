@@ -12,7 +12,8 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
-	import AdminMultiFacetedFilter from '$lib/components/admin/AdminMultiFacetedFilter.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
@@ -30,7 +31,6 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import Settings2 from '@lucide/svelte/icons/settings-2';
 	import Check from '@lucide/svelte/icons/check';
-	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 
 	type ProductRow = {
@@ -362,7 +362,7 @@
 
 <svelte:head><title>{t().admin.productsTitle} — Admin</title></svelte:head>
 
-<div class="w-full space-y-4 px-4 py-6 lg:px-8">
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
 	<AdminPageHeader title={t().admin.productsTitle}>
 		{#if canWrite}
 			<Button href={localize('/admin/products/new', locale.current)}>
@@ -379,112 +379,86 @@
 	{#if !canRead}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<div class="flex items-center justify-between gap-2">
-			<div class="flex flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center">
-				<div class="relative w-full sm:w-40 lg:w-64">
-					<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						bind:value={fName}
-						oninput={onSearchInput}
-						placeholder={t().admin.search}
-						class="h-8 w-full pl-8"
-					/>
-				</div>
+		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
+			<div class="relative w-full sm:w-40 lg:w-64">
+				<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
 				<Input
-					bind:value={fSku}
+					bind:value={fName}
 					oninput={onSearchInput}
-					placeholder={t().admin.sku}
-					class="h-8 w-full sm:w-28"
+					placeholder={t().admin.search}
+					class="h-8 w-full pl-8"
 				/>
-				<div class="flex flex-wrap gap-2">
-					<AdminMultiFacetedFilter
-						title={t().admin.categoryCol}
-						values={fCat}
-						options={cats.map((c) => ({ value: c.slug, label: c.name }))}
-						onChange={(values) => {
-							fCat = values;
-							currentPage = 1;
-							void applyFilters();
-						}}
-					/>
-					<AdminFacetedFilter
-						title={t().admin.statusCol}
-						value={fStatus === 'all' ? '' : fStatus}
-						allLabel={t().admin.statusAll}
-						options={[
-							{ value: 'active', label: t().admin.active },
-							{ value: 'draft', label: t().admin.draft }
-						]}
-						onChange={(value) => {
-							fStatus = value || 'all';
-							currentPage = 1;
-							void applyFilters();
-						}}
-					/>
-				</div>
-				{#if activeFilterCount > 0}
-					<Button variant="ghost" size="sm" class="h-8 px-2" onclick={resetFilters}>
-						<X class="size-4" />
-						{t().admin.resetFilters}
-					</Button>
-				{/if}
-				{#if isFetching && !loading}
-					<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
-				{/if}
 			</div>
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="outline" size="sm" class="h-8 gap-2">
-							<Settings2 class="size-4" />
-							{t().admin.view}
-						</Button>
-					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-40">
-					<DropdownMenu.Item onSelect={() => toggleColumn('sku')} class="gap-2">
-						<span class="flex size-4 items-center justify-center">{#if show.sku}<Check class="size-4" />{/if}</span>
-						{t().admin.sku}
-					</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => toggleColumn('category')} class="gap-2">
-						<span class="flex size-4 items-center justify-center">{#if show.category}<Check class="size-4" />{/if}</span>
-						{t().admin.categoryCol}
-					</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => toggleColumn('price')} class="gap-2">
-						<span class="flex size-4 items-center justify-center">{#if show.price}<Check class="size-4" />{/if}</span>
-						{t().admin.price}
-					</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => toggleColumn('status')} class="gap-2">
-						<span class="flex size-4 items-center justify-center">{#if show.status}<Check class="size-4" />{/if}</span>
-						{t().admin.statusCol}
-					</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={() => toggleColumn('updated')} class="gap-2">
-						<span class="flex size-4 items-center justify-center">{#if show.updated}<Check class="size-4" />{/if}</span>
-						{t().admin.updatedCol}
-					</DropdownMenu.Item>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		</div>
-
-		{#if canWrite && selected.length > 0}
-			<div class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-band/50 px-3 py-2">
-				<span class="text-sm font-medium">{selected.length} {t().admin.selected}</span>
-				<div class="flex items-center gap-2">
-					<Button
-						variant="destructive"
-						size="sm"
-						onclick={() => {
-							bulkError = '';
-							bulkConfirm = true;
-						}}
-					>
-						<Trash2 class="size-4" />
-						{t().admin.deleteSelected}
-					</Button>
-					<Button variant="ghost" size="sm" onclick={() => (selected = [])}>{t().admin.clear}</Button>
-				</div>
+			<Input
+				bind:value={fSku}
+				oninput={onSearchInput}
+				placeholder={t().admin.sku}
+				class="h-8 w-full sm:w-28"
+			/>
+			<div class="flex flex-wrap gap-2">
+				<AdminFacetedFilter
+					title={t().admin.categoryCol}
+					values={fCat}
+					options={cats.map((c) => ({ value: c.slug, label: c.name }))}
+					onChange={(values) => {
+						fCat = values;
+						currentPage = 1;
+						void applyFilters();
+					}}
+				/>
+				<AdminFacetedFilter
+					title={t().admin.statusCol}
+					values={fStatus === 'all' ? [] : [fStatus]}
+					multiple={false}
+					options={[
+						{ value: 'active', label: t().admin.active },
+						{ value: 'draft', label: t().admin.draft }
+					]}
+					onChange={(values) => {
+						fStatus = values[0] ?? 'all';
+						currentPage = 1;
+						void applyFilters();
+					}}
+				/>
 			</div>
-		{/if}
+			{#if isFetching && !loading}
+				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
+			{/if}
+			{#snippet actions()}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="outline" size="sm" class="h-8 gap-2">
+								<Settings2 class="size-4" />
+								{t().admin.view}
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="w-40">
+						<DropdownMenu.Item onSelect={() => toggleColumn('sku')} class="gap-2">
+							<span class="flex size-4 items-center justify-center">{#if show.sku}<Check class="size-4" />{/if}</span>
+							{t().admin.sku}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => toggleColumn('category')} class="gap-2">
+							<span class="flex size-4 items-center justify-center">{#if show.category}<Check class="size-4" />{/if}</span>
+							{t().admin.categoryCol}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => toggleColumn('price')} class="gap-2">
+							<span class="flex size-4 items-center justify-center">{#if show.price}<Check class="size-4" />{/if}</span>
+							{t().admin.price}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => toggleColumn('status')} class="gap-2">
+							<span class="flex size-4 items-center justify-center">{#if show.status}<Check class="size-4" />{/if}</span>
+							{t().admin.statusCol}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => toggleColumn('updated')} class="gap-2">
+							<span class="flex size-4 items-center justify-center">{#if show.updated}<Check class="size-4" />{/if}</span>
+							{t().admin.updatedCol}
+						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/snippet}
+		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
 			<div class="overflow-x-auto">
@@ -694,3 +668,25 @@
 	}}
 	onConfirm={() => void bulkRemove()}
 />
+
+{#if canWrite}
+	<AdminBulkActions
+		count={selected.length}
+		entityName={t().admin.productsTitle}
+		onClear={() => (selected = [])}
+	>
+		<Button
+			variant="destructive"
+			size="icon-sm"
+			class="size-8"
+			onclick={() => {
+				bulkError = '';
+				bulkConfirm = true;
+			}}
+			aria-label={t().admin.deleteSelected}
+			title={t().admin.deleteSelected}
+		>
+			<Trash2 class="size-4" />
+		</Button>
+	</AdminBulkActions>
+{/if}

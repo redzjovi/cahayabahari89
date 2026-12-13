@@ -5,6 +5,22 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { PAGE_SIZES, readIntParam, readStringParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
+	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { toast } from 'svelte-sonner';
 
 	type MenuRow = {
 		id: number; location: string; labelEn: string; labelId: string;
@@ -14,8 +30,12 @@
 	let items = $state<MenuRow[]>([]);
 	let loading = $state(true);
 	let error = $state('');
-	let notice = $state('');
-	let confirming: number | null = $state(null);
+	let confirming = $state<MenuRow | null>(null);
+	let deleting = $state(false);
+	let selected = $state<number[]>([]);
+	let bulkConfirm = $state(false);
+	let bulkDeleting = $state(false);
+	let bulkError = $state('');
 	let fLoc = $state('all');
 	let reordering = $state(false);
 	let dragIndex: number | null = $state(null);
@@ -34,6 +54,7 @@
 	async function load() {
 		loading = true;
 		error = '';
+		selected = [];
 		const params = new URLSearchParams();
 		params.set('page', String(currentPage));
 		params.set('limit', String(pageSize));
@@ -82,24 +103,67 @@
 				body: JSON.stringify({ visible: m.visible === 1 ? false : true })
 			});
 			if (!res.ok) throw new Error('save');
-			notice = t().admin.saved;
+			toast.success(t().admin.saved);
 			await load();
 		} catch {
 			error = t().admin.loadFail;
 		}
 	}
 
-	async function remove(id: number) {
+	async function remove(menu: MenuRow) {
 		error = '';
-		notice = '';
+		deleting = true;
 		try {
-			const res = await adminSession.api(`/api/admin/menus/${id}`, { method: 'DELETE' });
+			const res = await adminSession.api(`/api/admin/menus/${menu.id}`, { method: 'DELETE' });
 			if (!res.ok) throw new Error('delete');
-			notice = t().admin.saved;
+			toast.success(t().admin.saved);
 			confirming = null;
 			await load();
 		} catch {
 			error = t().admin.loadFail;
+		} finally {
+			deleting = false;
+		}
+	}
+
+	const allSelected = $derived(items.length > 0 && items.every((menu) => selected.includes(menu.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+
+	function toggleAll(checked: boolean) {
+		selected = checked ? items.map((menu) => menu.id) : [];
+	}
+
+	function toggleOne(id: number, checked: boolean) {
+		selected = checked ? [...selected, id] : selected.filter((item) => item !== id);
+	}
+
+	async function bulkRemove() {
+		bulkError = '';
+		bulkDeleting = true;
+		const targets = items.filter((menu) => selected.includes(menu.id));
+		const remaining = new Set(selected);
+		const failures: string[] = [];
+		try {
+			for (const menu of targets) {
+				try {
+					const res = await adminSession.api(`/api/admin/menus/${menu.id}`, { method: 'DELETE' });
+					if (res.ok) remaining.delete(menu.id);
+					else failures.push(menu.labelEn || menu.labelId || String(menu.id));
+				} catch {
+					failures.push(menu.labelEn || menu.labelId || String(menu.id));
+				}
+			}
+			selected = [...remaining];
+			if (failures.length) {
+				bulkError = `${t().admin.bulkDeleteFailed} ${failures.join(', ')}`;
+				return;
+			}
+			bulkConfirm = false;
+			selected = [];
+			toast.success(t().admin.saved);
+			await load();
+		} finally {
+			bulkDeleting = false;
 		}
 	}
 
@@ -120,14 +184,13 @@
 	async function persistOrder(location: string, orderedIds: number[]) {
 		reordering = true;
 		error = '';
-		notice = '';
 		try {
 			const res = await adminSession.api('/api/admin/menus/reorder', {
 				method: 'PATCH',
 				body: JSON.stringify({ location, orderedIds })
 			});
 			if (!res.ok) throw new Error('save');
-			notice = t().admin.saved;
+			toast.success(t().admin.saved);
 		} catch {
 			error = t().admin.loadFail;
 		} finally {
@@ -227,116 +290,167 @@
 
 <svelte:head><title>{t().admin.menusTitle} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="font-display text-3xl font-bold">{t().admin.menusTitle}</h1>
-		<button type="button" onclick={() => goto(localize('/admin/menus/new', locale.current))} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink transition hover:brightness-110">
-			+ {t().admin.newItem}
-		</button>
-	</div>
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
+	<AdminPageHeader title={t().admin.menusTitle}>
+		<Button href={localize('/admin/menus/new', locale.current)}>
+			<Plus class="size-4" />
+			{t().admin.newItem}
+		</Button>
+	</AdminPageHeader>
 
-	{#if error}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{error}</p>{/if}
-	{#if notice}<p class="mt-4 rounded-lg bg-emerald-500/10 p-3 text-sm font-medium text-emerald-600">{notice}</p>{/if}
+	{#if error}
+		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
+	{/if}
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<div class="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label={t().admin.locationCol}>
-			{#each [['all', t().admin.allLocations], ['header', t().admin.headerLoc], ['social', t().admin.socialLoc]] as [v, label]}
-				<button
-					type="button"
-					onclick={() => applyLoc(v)}
-					aria-pressed={fLoc === v}
-					class="rounded-full border px-4 py-1.5 text-sm font-bold transition {fLoc === v ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand'}"
-				>{label}</button>
-			{/each}
-		</div>
-		<p class="mt-2 text-xs text-muted">{fLoc === 'all' ? t().admin.menusReorderAll : t().admin.menusReorderHint}</p>
+		<AdminTableToolbar isFiltered={fLoc !== 'all'} onReset={() => void applyLoc('all')}>
+			<AdminFacetedFilter
+				title={t().admin.locationCol}
+				values={fLoc === 'all' ? [] : [fLoc]}
+				multiple={false}
+				options={[
+					{ value: 'header', label: t().admin.headerLoc },
+					{ value: 'social', label: t().admin.socialLoc }
+				]}
+				onChange={(values) => void applyLoc(values[0] ?? 'all')}
+			/>
+			<span class="text-xs text-muted-foreground">{fLoc === 'all' ? t().admin.menusReorderAll : t().admin.menusReorderHint}</span>
+			{#if reordering}
+				<span class="text-xs text-muted-foreground">…</span>
+			{/if}
+		</AdminTableToolbar>
 
-		{#if loading}
-			<p class="mt-6 text-muted">…</p>
-		{:else if items.length === 0}
-			<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.noResults}</p>
-		{:else}
-			<div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-				<table class="w-full min-w-[720px] text-left text-sm">
-					<thead>
-						<tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
-							<th class="px-4 py-3">{t().admin.orderCol}</th>
-							<th class="px-4 py-3">{t().admin.locationCol}</th>
-							<th class="px-4 py-3">{t().admin.labelId} / {t().admin.labelEn}</th>
-							<th class="px-4 py-3">{t().admin.linkHref}</th>
-							<th class="px-4 py-3">{t().admin.visibleCol}</th>
-							<th class="px-4 py-3">{t().admin.actions}</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-line">
-						{#each items as m, i (m.id)}
-							<!-- svelte-ignore a11y_no_static_element_interactions: row drag is pointer-supplementary; keyboard reorder uses the ↑/↓ buttons inside -->
-							<tr
-								draggable={canDrag}
-								ondragstart={(e) => dragStart(i, e)}
-								ondragover={(e) => dragOver(i, e)}
-								ondrop={(e) => dropRow(i, e)}
-								ondragend={resetDrag}
-								class="{dropIndex === i && dragIndex !== null ? 'bg-band ring-2 ring-inset ring-brand' : ''} {dragIndex === i ? 'opacity-50' : ''}"
-							>
-								<td class="px-4 py-2.5">
-									<span class="flex items-center gap-1">
-										{#if canDrag}
-											<span class="cursor-grab touch-none text-muted active:cursor-grabbing" title={t().admin.dragHandle} aria-hidden="true">⠿</span>
-										{/if}
-										<span class="flex flex-col">
-											<button type="button" onclick={() => moveRow(i, -1)} disabled={reordering} aria-label={t().admin.moveUp} class="px-1 text-[10px] leading-tight transition hover:text-brand disabled:opacity-30">▲</button>
-											<button type="button" onclick={() => moveRow(i, 1)} disabled={reordering} aria-label={t().admin.moveDown} class="px-1 text-[10px] leading-tight transition hover:text-brand disabled:opacity-30">▼</button>
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[900px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head class="w-10 pr-0">
+								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
+							</Table.Head>
+							<Table.Head>{t().admin.orderCol}</Table.Head>
+							<Table.Head>{t().admin.locationCol}</Table.Head>
+							<Table.Head>{t().admin.labelId} / {t().admin.labelEn}</Table.Head>
+							<Table.Head>{t().admin.linkHref}</Table.Head>
+							<Table.Head>{t().admin.visibleCol}</Table.Head>
+							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+						{:else if items.length === 0}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+						{:else}
+							{#each items as m, i (m.id)}
+								<!-- svelte-ignore a11y_no_static_element_interactions: row drag is pointer-supplementary; keyboard reorder uses the ↑/↓ buttons inside -->
+								<Table.Row
+									draggable={canDrag}
+									ondragstart={(e) => dragStart(i, e)}
+									ondragover={(e) => dragOver(i, e)}
+									ondrop={(e) => dropRow(i, e)}
+									ondragend={resetDrag}
+									class="{dropIndex === i && dragIndex !== null ? 'bg-band ring-2 ring-inset ring-ring' : ''} {dragIndex === i ? 'opacity-50' : ''}"
+								>
+									<Table.Cell class="pr-0">
+										<Checkbox checked={selected.includes(m.id)} onCheckedChange={(checked) => toggleOne(m.id, checked === true)} aria-label={m.labelEn || m.labelId} />
+									</Table.Cell>
+									<Table.Cell>
+										<span class="flex items-center gap-1">
+											{#if canDrag}
+												<span class="cursor-grab touch-none text-muted-foreground active:cursor-grabbing" title={t().admin.dragHandle} aria-hidden="true">⠿</span>
+											{/if}
+											<span class="flex flex-col">
+												<button type="button" onclick={() => moveRow(i, -1)} disabled={reordering} aria-label={t().admin.moveUp} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▲</button>
+												<button type="button" onclick={() => moveRow(i, 1)} disabled={reordering} aria-label={t().admin.moveDown} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▼</button>
+											</span>
+											<span class="font-mono text-xs text-muted-foreground">{m.sort}</span>
 										</span>
-										<span class="font-mono">{m.sort}</span>
-									</span>
-								</td>
-								<td class="px-4 py-2.5"><span class="rounded-full bg-band px-2.5 py-0.5 text-xs font-bold">{locLabel(m.location)}</span></td>
-								<td class="px-4 py-2.5">
-									<span class="block font-semibold">{m.labelId || '—'}</span>
-									<span class="block text-xs text-muted">{m.labelEn || '—'}</span>
-								</td>
-								<td class="max-w-[220px] truncate px-4 py-2.5 font-mono text-[13px]">{m.href}</td>
-								<td class="px-4 py-2.5">
-									<button
-										type="button"
-										onclick={() => toggleVisible(m)}
-										aria-pressed={m.visible === 1}
-										class="rounded-full px-2.5 py-0.5 text-xs font-bold {m.visible === 1 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-500'}"
-									>{m.visible === 1 ? t().admin.visibleCol : t().admin.hidden}</button>
-								</td>
-								<td class="px-4 py-2.5">
-									<div class="flex gap-1.5">
-										<a href={localize(`/admin/menus/${m.id}/edit`, locale.current)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.editItem}</a>
-										{#if confirming === m.id}
-											<button type="button" onclick={() => remove(m.id)} class="rounded-full bg-red-500 px-3 py-1 text-xs font-bold text-white">{t().admin.yesDelete}</button>
-											<button type="button" onclick={() => (confirming = null)} class="rounded-full border border-line px-3 py-1 text-xs font-bold">{t().admin.cancel}</button>
-										{:else}
-											<button type="button" onclick={() => (confirming = m.id)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.delete}</button>
-										{/if}
-									</div>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+									</Table.Cell>
+									<Table.Cell>
+										<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{locLabel(m.location)}</span>
+									</Table.Cell>
+									<Table.Cell>
+										<span class="block font-medium">{m.labelId || '—'}</span>
+										<span class="block text-xs text-muted-foreground">{m.labelEn || '—'}</span>
+									</Table.Cell>
+									<Table.Cell class="max-w-[220px] truncate font-mono text-xs">{m.href}</Table.Cell>
+									<Table.Cell>
+										<button
+											type="button"
+											onclick={() => toggleVisible(m)}
+											aria-pressed={m.visible === 1}
+											class="rounded-full px-2.5 py-0.5 text-xs font-medium {m.visible === 1 ? 'bg-emerald-500/10 text-emerald-700' : 'bg-destructive/10 text-destructive'}"
+										>{m.visible === 1 ? t().admin.visibleCol : t().admin.hidden}</button>
+									</Table.Cell>
+									<Table.Cell class="text-right">
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => goto(localize(`/admin/menus/${m.id}/edit`, locale.current))}>
+													<Pencil class="size-4" />
+													{t().admin.editItem}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item variant="destructive" onSelect={() => { error = ''; confirming = m; }}>
+													<Trash2 class="size-4" />
+													{t().admin.delete}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
 			</div>
-			<div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-				<span>{items.length} / {total}</span>
-				<span class="ml-auto flex items-center gap-2">
-					<label class="flex items-center gap-1.5">
-						<span>{t().admin.perPage}</span>
-						<select value={pageSize} onchange={(e) => setPageSize(Number((e.currentTarget as HTMLSelectElement).value))} class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink">
-							{#each PAGE_SIZES as s}<option value={s}>{s}</option>{/each}
-						</select>
-					</label>
-					<button type="button" onclick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.prev}</button>
-					<span>{t().admin.page} {currentPage} {t().admin.of} {pageCount}</span>
-					<button type="button" onclick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.next}</button>
-				</span>
-			</div>
-		{/if}
+		</div>
+
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={setPage}
+			onPageSize={setPageSize}
+		/>
 	{/if}
-</section>
+</div>
+
+<AdminConfirmDialog
+	open={confirming !== null}
+	title={t().admin.confirmDeleteSelected}
+	description={confirming ? (confirming.labelEn || confirming.labelId) : ''}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={deleting}
+	error={error}
+	onOpenChange={(open) => { if (!open) { confirming = null; error = ''; } }}
+	onConfirm={() => confirming && void remove(confirming)}
+/>
+
+<AdminConfirmDialog
+	open={bulkConfirm}
+	title={t().admin.confirmDeleteSelected}
+	description={`${selected.length} ${t().admin.selected}`}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={bulkDeleting}
+	error={bulkError}
+	onOpenChange={(open) => { if (!open) { bulkConfirm = false; bulkError = ''; } }}
+	onConfirm={() => void bulkRemove()}
+/>
+
+<AdminBulkActions count={selected.length} entityName={t().admin.menusTitle} onClear={() => (selected = [])}>
+	<Button variant="destructive" size="icon-sm" class="size-8" onclick={() => { bulkError = ''; bulkConfirm = true; }} aria-label={t().admin.deleteSelected} title={t().admin.deleteSelected}>
+		<Trash2 class="size-4" />
+	</Button>
+</AdminBulkActions>

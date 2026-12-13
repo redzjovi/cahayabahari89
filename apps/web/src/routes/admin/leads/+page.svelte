@@ -2,12 +2,26 @@
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
+	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { PAGE_SIZES, readIntParam, readStringParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
-	import AdminFilters from '$lib/components/AdminFilters.svelte';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Download from '@lucide/svelte/icons/download';
+	import { toast } from 'svelte-sonner';
 
 	type LeadRow = { id: number; name: string; email: string; company: string | null; volume: string | null; message: string; createdAt?: string | null; };
 	type SortKey = 'name' | 'email' | 'created';
@@ -55,6 +69,41 @@
 	const isFetching = $derived(leadsQuery.isFetching);
 	const queryError = $derived(leadsQuery.error ? t().admin.loadFail : '');
 	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fEmail.trim() ? 1 : 0));
+	let selected = $state<number[]>([]);
+	const allSelected = $derived(items.length > 0 && items.every((lead) => selected.includes(lead.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+	$effect(() => { params; selected = []; });
+
+	function toggleAll(checked: boolean) {
+		selected = checked ? items.map((lead) => lead.id) : [];
+	}
+
+	function toggleOne(id: number, checked: boolean) {
+		selected = checked ? [...selected, id] : selected.filter((item) => item !== id);
+	}
+
+	function exportSelected() {
+		const rows = items.filter((lead) => selected.includes(lead.id));
+		if (!rows.length) return;
+		const header = ['name', 'email', 'company', 'volume', 'message', 'createdAt'];
+		const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+		const csv = [
+			header.map(escape).join(','),
+			...rows.map((lead) =>
+				[lead.name, lead.email, lead.company, lead.volume, lead.message, lead.createdAt]
+					.map(escape)
+					.join(',')
+			)
+		].join('\n');
+		const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = 'leads.csv';
+		link.click();
+		URL.revokeObjectURL(url);
+		toast.success(t().admin.exported);
+		selected = [];
+	}
 	$effect(() => { if (!leadsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) { currentPage = 1; void gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fName, email: fEmail })); } });
 	$effect(() => { if (currentPage < pageCount && authed && canView) { const next = { ...params, page: currentPage + 1 }; queryClient.prefetchQuery({ queryKey: qk.leads(next), staleTime: 30_000, queryFn: async ({ signal }) => { const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.name) p.set('name',next.name as string); if(next.email) p.set('email',next.email as string); return fetchJson<{data:LeadRow[];meta:{total:number}}>(`/api/admin/leads?${p.toString()}`,{signal}); }}); } });
 	onMount(async () => {
@@ -68,7 +117,7 @@
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' { if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
 	function sortLabel(key: SortKey, col: string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
 	function sortIndicator(key: SortKey){ if(sortKey!==key) return '↕'; return sortDir==='asc'?'▲':'▼'; }
-	function formatDateTime(value: string | null | undefined){ if(!value) return '—'; const iso=value.includes('T')?value:value.replace(' ','T')+'Z'; const d=new Date(iso); if(Number.isNaN(d.getTime())) return value; return d.toLocaleString(locale.current==='id'?'id-ID':'en-US',{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+	function formatDateTime(value: string | null | undefined){ if(!value) return '—'; const iso=value.includes('T')?value:value.replace(' ','T')+'Z'; const d=new Date(iso); if(Number.isNaN(d.getTime())) return value; const pad=(n:number)=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 	function excerpt(message: string){ const oneLine=message.replace(/\s+/g,' ').trim(); return oneLine.length>80?oneLine.slice(0,80)+'…':oneLine; }
 	async function setPage(p: number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(buildSearch({ page:currentPage, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
 	async function setPageSize(s: number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
@@ -78,63 +127,109 @@
 
 <svelte:head><title>{t().admin.leads} — Admin</title></svelte:head>
 
-<section class="px-4 py-10 lg:px-8">
-	<h1 class="font-display text-3xl font-bold">{t().admin.leads}</h1>
-	{#if queryError}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{queryError}</p>{/if}
-	{#if isFetching && !loading}<p class="mt-2 text-xs text-muted">Updating…</p>{/if}
+<div class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
+	<AdminPageHeader title={t().admin.leads} />
+
+	{#if queryError}
+		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{queryError}</p>
+	{/if}
+
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminFilters activeCount={activeFilterCount} columns={4} onReset={resetFilters}>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.name}</span>
-				<input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-			<label class="w-full min-w-0">
-				<span class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted">{t().admin.email}</span>
-				<input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-9 w-full rounded-lg border px-3 text-sm" />
-			</label>
-		</AdminFilters>
-		{#if loading}
-			<p class="mt-6 text-muted">…</p>
-		{:else if items.length === 0}
-			<p class="mt-6 rounded-card border border-dashed border-line p-6 text-center text-muted">{t().admin.noResults}</p>
-		{:else}
-			<div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
-			<table class="w-full min-w-[720px] text-left text-sm">
-				<thead>
-					<tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
-						<th class="px-4 py-3" aria-sort={ariaSort('created')}><button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'created' ? 'text-ink' : ''}"><span>{t().admin.createdAt}</span><span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span></button></th>
-						<th class="px-4 py-3" aria-sort={ariaSort('name')}><button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'name' ? 'text-ink' : ''}"><span>{t().admin.name}</span><span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span></button></th>
-						<th class="px-4 py-3" aria-sort={ariaSort('email')}><button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider transition hover:text-ink {sortKey === 'email' ? 'text-ink' : ''}"><span>{t().admin.email}</span><span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span></button></th>
-						<th class="px-4 py-3">{t().admin.companyCol}</th>
-						<th class="px-4 py-3">{t().admin.messageCol}</th>
-						<th class="px-4 py-3">{t().admin.actions}</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-line">
-					{#each items as lead}
-						<tr>
-							<td class="whitespace-nowrap px-4 py-2.5 text-xs text-muted">{formatDateTime(lead.createdAt)}</td>
-							<td class="px-4 py-2.5 font-semibold">{lead.name}</td>
-							<td class="px-4 py-2.5">{lead.email}</td>
-							<td class="px-4 py-2.5">{lead.company ?? '—'}</td>
-							<td class="max-w-xs truncate px-4 py-2.5 text-muted">{excerpt(lead.message)}</td>
-							<td class="px-4 py-2.5"><a href={localize(`/admin/leads/${lead.id}`, locale.current)} class="rounded-full border border-line px-3 py-1 text-xs font-bold hover:border-brand">{t().admin.view}</a></td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
+			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-48" />
+			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-52" />
+			{#if isFetching && !loading}
+				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
+			{/if}
+		</AdminTableToolbar>
+
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[860px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head class="w-10 pr-0">
+								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('created')}>
+								<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
+									{t().admin.createdAt}
+									<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('name')}>
+								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+									{t().admin.name}
+									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head aria-sort={ariaSort('email')}>
+								<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
+									{t().admin.email}
+									<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
+								</button>
+							</Table.Head>
+							<Table.Head>{t().admin.companyCol}</Table.Head>
+							<Table.Head>{t().admin.messageCol}</Table.Head>
+							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+						{:else if items.length === 0}
+							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+						{:else}
+							{#each items as lead (lead.id)}
+								<Table.Row>
+									<Table.Cell class="pr-0">
+										<Checkbox checked={selected.includes(lead.id)} onCheckedChange={(checked) => toggleOne(lead.id, checked === true)} aria-label={lead.email} />
+									</Table.Cell>
+									<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(lead.createdAt)}</Table.Cell>
+									<Table.Cell class="font-medium">{lead.name}</Table.Cell>
+									<Table.Cell>{lead.email}</Table.Cell>
+									<Table.Cell>{lead.company ?? '—'}</Table.Cell>
+									<Table.Cell class="max-w-xs truncate text-muted-foreground">{excerpt(lead.message)}</Table.Cell>
+									<Table.Cell class="text-right">
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => goto(localize(`/admin/leads/${lead.id}`, locale.current))}>
+													<Eye class="size-4" />
+													{t().admin.view}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						{/if}
+					</Table.Body>
+				</Table.Root>
+			</div>
 		</div>
-		<div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-			<span>{items.length} / {total}</span>
-			<span class="ml-auto flex items-center gap-2">
-				<label class="flex items-center gap-1.5"><span>{t().admin.perPage}</span><select value={pageSize} onchange={(e) => setPageSize(Number((e.currentTarget as HTMLSelectElement).value))} class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-bold text-ink">{#each PAGE_SIZES as s}<option value={s}>{s}</option>{/each}</select></label>
-				<button type="button" onclick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.prev}</button>
-				<span>{t().admin.page} {currentPage} {t().admin.of} {pageCount}</span>
-				<button type="button" onclick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount} class="rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold transition hover:border-brand disabled:cursor-not-allowed disabled:opacity-40">{t().admin.next}</button>
-			</span>
-		</div>
+
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={setPage}
+			onPageSize={setPageSize}
+		/>
 	{/if}
-	{/if}
-</section>
+</div>
+
+<AdminBulkActions count={selected.length} entityName={t().admin.leads} onClear={() => (selected = [])}>
+	<Button variant="outline" size="icon-sm" class="size-8" onclick={exportSelected} aria-label={t().admin.exportSelected} title={t().admin.exportSelected}>
+		<Download class="size-4" />
+	</Button>
+</AdminBulkActions>
