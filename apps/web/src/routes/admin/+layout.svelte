@@ -6,9 +6,10 @@
 	import FishMark from '$lib/components/FishMark.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import { browser } from '$app/environment';
+	import { theme } from '$lib/theme.svelte';
 	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { queryClient } from '$lib/queryClient';
 
@@ -73,6 +74,7 @@
 	});
 
 	onMount(async () => {
+		if (browser) document.documentElement.dataset.theme = 'aqua-fresh';
 		adminSession.init();
 		if (browser) {
 			try {
@@ -86,6 +88,10 @@
 		if (!authed && !isLogin) await goto(localize('/admin/login', data.locale));
 		if (authed && isLogin) await goto(localize('/admin/users', data.locale));
 		checked = true;
+	});
+
+	onDestroy(() => {
+		if (browser) theme.init();
 	});
 
 	function groupKey(items: { href: string }[]): string {

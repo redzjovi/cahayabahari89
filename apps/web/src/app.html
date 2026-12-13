@@ -12,15 +12,20 @@
 		/>
 		<script>
 			try {
-				var t = localStorage.getItem('cb89-theme');
-				if (
-					t === 'fresh-ocean' ||
-					t === 'salmon-premium' ||
-					t === 'aqua-fresh' ||
-					t === 'arctic-fresh' ||
-					t === 'soft-coastal'
-				) {
-					document.documentElement.dataset.theme = t;
+				var isAdmin = location.pathname.indexOf('/admin') !== -1;
+				if (isAdmin) {
+					document.documentElement.dataset.theme = 'aqua-fresh';
+				} else {
+					var t = localStorage.getItem('cb89-theme');
+					if (
+						t === 'fresh-ocean' ||
+						t === 'salmon-premium' ||
+						t === 'aqua-fresh' ||
+						t === 'arctic-fresh' ||
+						t === 'soft-coastal'
+					) {
+						document.documentElement.dataset.theme = t;
+					}
 				}
 				var l = localStorage.getItem('cb89-locale');
 				if (l === 'en' || l === 'id') {
