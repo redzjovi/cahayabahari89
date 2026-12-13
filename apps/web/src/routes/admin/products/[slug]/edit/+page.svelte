@@ -2,12 +2,20 @@
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
-	import Field from '$lib/components/Field.svelte';
 	import AdminImageGrid from '$lib/components/AdminImageGrid.svelte';
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminFormCard from '$lib/components/admin/AdminFormCard.svelte';
+	import AdminFormField from '$lib/components/admin/AdminFormField.svelte';
+	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { slugify } from '$lib/slug';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, onDestroy } from 'svelte';
+	import { toast } from 'svelte-sonner';
 
 	type CatRow = { id: number; slug: string; name: string };
 	type ImgRow = { id: number; r2Key: string; alt: string | null; sort: number; url: string };
@@ -138,6 +146,7 @@
 				clearPending();
 			}
 			// A rename changes this page's own URL — follow it, else back to list.
+			toast.success(t().admin.saved);
 			if (updated.slug && updated.slug !== slug) {
 				await goto(localize(`/admin/products/${updated.slug}/edit`, locale.current));
 			} else {
@@ -221,57 +230,81 @@
 
 <svelte:head><title>{t().admin.editItem}: {slug} — Admin</title></svelte:head>
 
-<section class="content-wrap max-w-3xl py-10">
-	<a href={localize('/admin/products', locale.current)} class="text-sm font-semibold text-muted underline hover:text-ink">&larr; {t().admin.productsTitle}</a>
-	<h1 class="mt-3 font-display text-3xl font-bold">{t().admin.editItem}: {slug}</h1>
+<div class="space-y-4 p-4 lg:p-6">
+	<div>
+		<Button variant="ghost" size="sm" href={localize('/admin/products', locale.current)} class="-ms-2">
+			<ArrowLeft class="size-4" />
+			{t().admin.productsTitle}
+		</Button>
+	</div>
+	<AdminPageHeader title="{t().admin.editItem}: {slug}" />
 
 	{#if !canView}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">{t().admin.noAccess}</p>
+		<AdminEmptyState title={t().admin.noAccess} />
 	{:else if loading}
-		<p class="mt-6 text-muted">…</p>
+		<div class="rounded-xl border bg-card p-6 text-sm text-muted">…</div>
 	{:else if notFound}
-		<p class="mt-6 rounded-card border border-line p-6 text-muted">404</p>
+		<AdminEmptyState title="404" />
 	{:else}
-		{#if error}<p class="mt-4 rounded-lg bg-red-500/10 p-3 text-sm font-medium text-red-500">{error}</p>{/if}
-		<form onsubmit={save} class="mt-6 grid gap-4 rounded-card border border-line bg-surface p-6 shadow-card">
-			<Field label={t().admin.attachImages}>
-				<AdminImageGrid
-					images={editImages.map((i) => ({ id: i.id, url: i.url, alt: i.alt }))}
-					pending={pending.map((p) => ({ url: p.url, name: p.file.name }))}
-					{busy}
-					nameFallback={fName}
-					onPick={pickFiles}
-					onUnstage={unstage}
-					onRemove={removeImage}
-					onMovePersisted={movePersisted}
-					onMovePending={movePending}
-					onDropPersisted={dropPersisted}
-					onDropPending={dropPending}
-				/>
-			</Field>
-			<Field label={t().admin.productName} required><input bind:value={fName} required minlength="2" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<Field label="Slug" hint={t().admin.slugAutoNote}><span class="block w-full rounded-lg border border-line bg-band px-4 py-2.5 font-mono text-sm font-normal text-muted">{slugPreview || '—'}</span></Field>
-			<Field label={t().admin.categoryCol}>
-				<select bind:value={fCat} class="w-full rounded-lg border px-4 py-2.5 font-normal">
-					<option value="">—</option>
-					{#each cats as c}<option value={String(c.id)}>{c.name}</option>{/each}
-				</select>
-			</Field>
-			<Field label={t().admin.description}><textarea bind:value={fDesc} rows="3" class="w-full rounded-lg border px-4 py-2.5 font-normal"></textarea></Field>
-			<Field label={t().admin.priceIdr} required><input type="number" bind:value={fPrice} required min="0" step="1000" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<Field label={t().admin.sku}><input bind:value={fSku} class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<Field label={t().admin.statusCol}>
-				<select bind:value={fStatus} class="w-full rounded-lg border px-4 py-2.5 font-normal">
-					<option value="active">{t().admin.active}</option>
-					<option value="draft">{t().admin.draft}</option>
-				</select>
-			</Field>
-			<div class="flex gap-2 sm:pl-[196px]">
-				<button type="submit" disabled={busy} class="rounded-full bg-brand px-5 py-2 font-bold text-brand-ink disabled:opacity-60">
-					{saving === 'images' ? t().admin.uploading : saving === 'product' ? t().admin.saving : t().admin.save}
-				</button>
-				<a href={localize('/admin/products', locale.current)} class="rounded-full border border-line px-5 py-2 text-sm font-bold">{t().admin.cancel}</a>
-			</div>
+		{#if error}
+			<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
+		{/if}
+		<form onsubmit={save} class="max-w-3xl">
+			<AdminFormCard>
+				<AdminFormField label={t().admin.attachImages}>
+					<AdminImageGrid
+						images={editImages.map((i) => ({ id: i.id, url: i.url, alt: i.alt }))}
+						pending={pending.map((p) => ({ url: p.url, name: p.file.name }))}
+						{busy}
+						nameFallback={fName}
+						onPick={pickFiles}
+						onUnstage={unstage}
+						onRemove={removeImage}
+						onMovePersisted={movePersisted}
+						onMovePending={movePending}
+						onDropPersisted={dropPersisted}
+						onDropPending={dropPending}
+					/>
+				</AdminFormField>
+				<AdminFormField label={t().admin.productName} required>
+					<Input bind:value={fName} required minlength={2} />
+				</AdminFormField>
+				<AdminFormField label="Slug" hint={t().admin.slugAutoNote}>
+					<span class="block w-full rounded-lg border border-input bg-band px-3 py-2 font-mono text-sm text-muted">
+						{slugPreview || '—'}
+					</span>
+				</AdminFormField>
+				<AdminFormField label={t().admin.categoryCol}>
+					<select bind:value={fCat} class="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm">
+						<option value="">—</option>
+						{#each cats as c (c.id)}<option value={String(c.id)}>{c.name}</option>{/each}
+					</select>
+				</AdminFormField>
+				<AdminFormField label={t().admin.description}>
+					<Textarea bind:value={fDesc} rows={3} />
+				</AdminFormField>
+				<AdminFormField label={t().admin.priceIdr} required>
+					<Input type="number" bind:value={fPrice} required min={0} step={1000} />
+				</AdminFormField>
+				<AdminFormField label={t().admin.sku}>
+					<Input bind:value={fSku} />
+				</AdminFormField>
+				<AdminFormField label={t().admin.statusCol}>
+					<select bind:value={fStatus} class="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm">
+						<option value="active">{t().admin.active}</option>
+						<option value="draft">{t().admin.draft}</option>
+					</select>
+				</AdminFormField>
+
+				{#snippet footer()}
+					<Button type="submit" disabled={busy}>
+						{saving === 'images' ? t().admin.uploading : saving === 'product' ? t().admin.saving : t().admin.save}
+					</Button>
+					<Button variant="outline" href={localize('/admin/products', locale.current)}>
+						{t().admin.cancel}
+					</Button>
+				{/snippet}
+			</AdminFormCard>
 		</form>
 	{/if}
-</section>
+</div>
