@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
@@ -336,7 +337,7 @@
 <svelte:head><title>{t().admin.bulkTitle} — Admin</title></svelte:head>
 
 <section class="w-full space-y-4 px-4 py-6 lg:px-8">
-	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.bulkTitle}</h1>
+	<AdminPageHeader title={t().admin.reviewsTitle} description={t().admin.bulkTitle} />
 	<p class="mt-1 text-sm text-muted-foreground">{t().admin.bulkSub}</p>
 
 	{#if notice}<p class="mt-4 rounded-lg bg-amber-500/10 p-3 text-sm font-medium text-amber-700">{notice}</p>{/if}

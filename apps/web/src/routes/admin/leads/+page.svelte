@@ -11,6 +11,7 @@
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
 	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
+	import DateRangePicker from '$lib/components/DateRangePicker.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
@@ -38,8 +39,14 @@
 	}
 	let fName = $state('');
 	let fEmail = $state('');
+	let fCompany = $state('');
+	let fMessage = $state('');
+	let from = $state('');
+	let to = $state('');
 	let fNameDebounced = $state('');
 	let fEmailDebounced = $state('');
+	let fCompanyDebounced = $state('');
+	let fMessageDebounced = $state('');
 	let sortKey = $state<SortKey>('created');
 	let sortDir = $state<'asc' | 'desc'>('desc');
 	let currentPage = $state(1);
@@ -51,7 +58,7 @@
 	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	const canView = $derived(adminSession.can('leads.read'));
 	const queryClient = useQueryClient();
-	const params = $derived({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fNameDebounced, email: fEmailDebounced });
+	const params = $derived({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fNameDebounced, email: fEmailDebounced, company: fCompanyDebounced, message: fMessageDebounced, from, to });
 	const leadsQuery = createQuery(() => ({
 		queryKey: qk.leads(params),
 		enabled: authed && canView,
@@ -64,6 +71,10 @@
 			p.set('sort', params.sort as string);
 			if (params.name) p.set('name', params.name as string);
 			if (params.email) p.set('email', params.email as string);
+			if (params.company) p.set('company', params.company as string);
+			if (params.message) p.set('message', params.message as string);
+			if (params.from) p.set('from', params.from);
+			if (params.to) p.set('to', params.to);
 			return fetchJson<{ data: LeadRow[]; meta: { total: number } }>(`/api/admin/leads?${p.toString()}`, { signal });
 		}
 	}));
@@ -73,7 +84,7 @@
 	const loading = $derived(leadsQuery.isPending);
 	const isFetching = $derived(leadsQuery.isFetching);
 	const queryError = $derived(leadsQuery.error ? t().admin.loadFail : '');
-	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fEmail.trim() ? 1 : 0));
+	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fEmail.trim() ? 1 : 0) + (fCompany.trim() ? 1 : 0) + (fMessage.trim() ? 1 : 0) + (from || to ? 1 : 0));
 	let selected = $state<number[]>([]);
 	const allSelected = $derived(items.length > 0 && items.every((lead) => selected.includes(lead.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
@@ -109,23 +120,24 @@
 		toast.success(t().admin.exported);
 		selected = [];
 	}
-	$effect(() => { if (!leadsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) { currentPage = 1; void gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fName, email: fEmail })); } });
-	$effect(() => { if (currentPage < pageCount && authed && canView) { const next = { ...params, page: currentPage + 1 }; queryClient.prefetchQuery({ queryKey: qk.leads(next), staleTime: 30_000, queryFn: async ({ signal }) => { const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.name) p.set('name',next.name as string); if(next.email) p.set('email',next.email as string); return fetchJson<{data:LeadRow[];meta:{total:number}}>(`/api/admin/leads?${p.toString()}`,{signal}); }}); } });
+	$effect(() => { if (!leadsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) { currentPage = 1; void gotoSamePage(searchFor(1)); } });
+	$effect(() => { if (currentPage < pageCount && authed && canView) { const next = { ...params, page: currentPage + 1 }; queryClient.prefetchQuery({ queryKey: qk.leads(next), staleTime: 30_000, queryFn: async ({ signal }) => { const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort as string); if(next.name) p.set('name',next.name as string); if(next.email) p.set('email',next.email as string); if(next.company) p.set('company',next.company as string); if(next.message) p.set('message',next.message as string); if(next.from) p.set('from',next.from as string); if(next.to) p.set('to',next.to as string); return fetchJson<{data:LeadRow[];meta:{total:number}}>(`/api/admin/leads?${p.toString()}`,{signal}); }}); } });
 	onMount(async () => {
 		adminSession.init();
 		if (adminSession.user) authed = true;
 		else authed = await adminSession.refresh();
-		if (!authed) return; const n=readStringParam('name'); if(n) fName=n; const e=readStringParam('email'); if(e) fEmail=e; fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); const s=readStringParam('sort'); const m=s?SORT_FROM_API[s]:null; if(m){sortKey=m.key; sortDir=m.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
-	async function applyFilters(){ if(fDebounce){ clearTimeout(fDebounce); fDebounce=null; } fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fNameDebounced, email:fEmailDebounced })); }
-	function resetFilters(){ fName=''; fEmail=''; fNameDebounced=''; fEmailDebounced=''; void applyFilters(); }
-	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
+		if (!authed) return; const n=readStringParam('name'); if(n) fName=n; const e=readStringParam('email'); if(e) fEmail=e; const c=readStringParam('company'); if(c) fCompany=c; const m=readStringParam('message'); if(m) fMessage=m; from=readStringParam('from')??''; to=readStringParam('to')??''; fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); fCompanyDebounced=fCompany.trim(); fMessageDebounced=fMessage.trim(); const s=readStringParam('sort'); const mSort=s?SORT_FROM_API[s]:null; if(mSort){sortKey=mSort.key; sortDir=mSort.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	function searchFor(page: number){ return buildSearch({ page, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fNameDebounced, email:fEmailDebounced, company:fCompanyDebounced, message:fMessageDebounced, from, to }); }
+	async function applyFilters(){ if(fDebounce){ clearTimeout(fDebounce); fDebounce=null; } fNameDebounced=fName.trim(); fEmailDebounced=fEmail.trim(); fCompanyDebounced=fCompany.trim(); fMessageDebounced=fMessage.trim(); currentPage=1; await gotoSamePage(searchFor(1)); }
+	function resetFilters(){ fName=''; fEmail=''; fCompany=''; fMessage=''; from=''; to=''; fNameDebounced=''; fEmailDebounced=''; fCompanyDebounced=''; fMessageDebounced=''; void applyFilters(); }
+	function toggleSort(key: SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else {sortKey=key; sortDir=SORT_API[key].default;} currentPage=1; gotoSamePage(searchFor(1)); }
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' { if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
 	function sortLabel(key: SortKey, col: string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
 	function sortIndicator(key: SortKey){ if(sortKey!==key) return '↕'; return sortDir==='asc'?'▲':'▼'; }
 	function formatDateTime(value: string | null | undefined){ if(!value) return '—'; const iso=value.includes('T')?value:value.replace(' ','T')+'Z'; const d=new Date(iso); if(Number.isNaN(d.getTime())) return value; const pad=(n:number)=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 	function excerpt(message: string){ const oneLine=message.replace(/\s+/g,' ').trim(); return oneLine.length>80?oneLine.slice(0,80)+'…':oneLine; }
-	async function setPage(p: number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(buildSearch({ page:currentPage, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
-	async function setPageSize(s: number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(buildSearch({ page:1, limit:pageSize, sort:SORT_API[sortKey][sortDir], name:fName, email:fEmail })); }
+	async function setPage(p: number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(searchFor(next)); }
+	async function setPageSize(s: number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(searchFor(1)); }
 	let fDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onFilterInput(){ if(fDebounce) clearTimeout(fDebounce); fDebounce=setTimeout(()=>void applyFilters(),1000); }
 </script>
@@ -143,8 +155,22 @@
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
 		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
-			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-48" />
-			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-52" />
+			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
+			<Input bind:value={fCompany} oninput={onFilterInput} placeholder={t().admin.companyCol} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fMessage} oninput={onFilterInput} placeholder={t().admin.messageCol} class="h-8 w-full sm:w-44" />
+			<div class="w-full sm:w-56">
+				<DateRangePicker
+					{from}
+					{to}
+					locale={locale.current}
+					onChange={(f, value) => {
+						from = f;
+						to = value;
+						void applyFilters();
+					}}
+				/>
+			</div>
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}

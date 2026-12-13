@@ -10,7 +10,7 @@ import { storeUserSchema, updateUserSchema, usersFilterSchema, usersSortSchema }
 import { setFeaturedSchema } from '../requests/featured';
 import { storeMenuSchema, updateMenuSchema } from '../requests/menu';
 import { upsertPageSchema } from '../requests/content';
-import { storeRoleSchema, updateRoleSchema } from '../requests/role';
+import { storeRoleSchema, updateRoleSchema, rolesSortSchema, rolesFilterSchema } from '../requests/role';
 import { permissionsSortSchema, storePermissionSchema, updatePermissionSchema, permissionsQuerySchema } from '../requests/permission';
 import { loginSchema, updateProfileSchema, changePasswordSchema } from '../requests/auth';
 import { publicReviewsQuerySchema, reviewsQuerySchema, storeReviewSchema, updateReviewSchema, bulkReviewSchema } from '../requests/review';
@@ -124,7 +124,7 @@ api.post('/admin/users', auth, need('users.manage'), zValidator('json', storeUse
 api.patch('/admin/users/:id', auth, need('users.manage'), zValidator('json', updateUserSchema, validationHook), AdminUser.update);
 
 // ── Admin: roles (RBAC: roles.manage) ──
-api.get('/admin/roles', auth, need('roles.manage'), zValidator('query', paginationQuerySchema, validationHook), AdminRole.index);
+api.get('/admin/roles', auth, need('roles.manage'), zValidator('query', paginationQuerySchema.extend({ sort: rolesSortSchema }).extend(rolesFilterSchema.shape), validationHook), AdminRole.index);
 api.post('/admin/roles', auth, need('roles.manage'), zValidator('json', storeRoleSchema, validationHook), AdminRole.store);
 api.patch('/admin/roles/:slug', auth, need('roles.manage'), zValidator('json', updateRoleSchema, validationHook), AdminRole.update);
 api.delete('/admin/roles/:slug', auth, need('roles.manage'), AdminRole.destroy);

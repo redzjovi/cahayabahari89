@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { and, desc, eq, like, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, like, lte, sql } from 'drizzle-orm';
 import { createDb } from '../../db';
 import { leads } from '../../db/schema';
 import type { Env } from '../../http/middleware';
@@ -7,17 +7,25 @@ import { fail, ok, paginated } from '../../http/response';
 
 /** Admin list contact inquiries (RBAC: leads.read). */
 export async function index(c: Context<Env>) {
-	const { sort, page, limit, name, email } = c.req.valid('query' as never) as {
+	const { sort, page, limit, name, email, company, message, from, to } = c.req.valid('query' as never) as {
 		sort: 'created_asc' | 'created_desc' | 'name_asc' | 'name_desc' | 'email_asc' | 'email_desc';
 		page: number;
 		limit: number;
 		name?: string;
 		email?: string;
+		company?: string;
+		message?: string;
+		from?: string;
+		to?: string;
 	};
 	const db = createDb(c.env.DB);
 	const where = [];
 	if (name) where.push(like(leads.name, `%${name}%`));
 	if (email) where.push(like(leads.email, `%${email}%`));
+	if (company) where.push(like(leads.company, `%${company}%`));
+	if (message) where.push(like(leads.message, `%${message}%`));
+	if (from) where.push(gte(leads.createdAt, `${from} 00:00:00`));
+	if (to) where.push(lte(leads.createdAt, `${to} 23:59:59`));
 	const clause = where.length ? and(...where) : undefined;
 	const total = (await db.select({ count: sql<number>`count(*)` }).from(leads).where(clause).get())?.count ?? 0;
 	const orderBy =

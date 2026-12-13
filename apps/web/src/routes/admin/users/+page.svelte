@@ -11,6 +11,7 @@
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
 	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
+	import DateRangePicker from '$lib/components/DateRangePicker.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
@@ -50,6 +51,9 @@
 	let fEmailDebounced = $state('');
 	let fNameDebounced = $state('');
 	let fStatus = $state<'all' | 'active' | 'suspended'>('all');
+	let fRole = $state('');
+	let from = $state('');
+	let to = $state('');
 	let sortKey = $state<SortKey>('created');
 	let sortDir = $state<'asc' | 'desc'>('desc');
 	let currentPage = $state(1);
@@ -62,6 +66,20 @@
 	const colCount = $derived(2 + showCount);
 	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 
+	function searchFor(page: number) {
+		return buildSearch({
+			page,
+			limit: pageSize,
+			sort: SORT_API[sortKey][sortDir],
+			email: fEmailDebounced,
+			name: fNameDebounced,
+			status: fStatus,
+			role: fRole,
+			from,
+			to
+		});
+	}
+
 	const canView = $derived(adminSession.can('users.manage'));
 	const queryClient = useQueryClient();
 
@@ -71,7 +89,10 @@
 		sort: SORT_API[sortKey][sortDir],
 		email: fEmail.trim(),
 		name: fName.trim(),
-		status: fStatus
+		status: fStatus,
+		role: fRole,
+		from,
+		to
 	});
 
 	const usersQuery = createQuery(() => ({
@@ -87,18 +108,28 @@
 			if (params.email) p.set('email', params.email as string);
 			if (params.name) p.set('name', params.name as string);
 			if (params.status !== 'all') p.set('status', params.status as string);
+			if (params.role) p.set('role', params.role);
+			if (params.from) p.set('from', params.from);
+			if (params.to) p.set('to', params.to);
 			return fetchJson<{ data: UserRow[]; meta: { total: number } }>(`/api/admin/users?${p.toString()}`, { signal });
 		}
 	}));
 
 	const items = $derived(usersQuery.data?.data ?? []);
+	const rolesQuery = createQuery(() => ({
+		queryKey: qk.roles({ page: 1, limit: 100 }),
+		enabled: authed && canView,
+		staleTime: 5 * 60_000,
+		queryFn: async ({ signal }) => fetchJson<{ data: { slug: string; name: string }[] }>('/api/admin/roles?page=1&limit=100', { signal })
+	}));
+	const roleOptions = $derived((rolesQuery.data?.data ?? []).map((role) => ({ value: role.slug, label: role.name })));
 	const total = $derived(usersQuery.data?.meta.total ?? 0);
 	const pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
 	const loading = $derived(usersQuery.isPending);
 	const isFetching = $derived(usersQuery.isFetching);
 	const queryError = $derived(usersQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(queryError);
-	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const activeFilterCount = $derived((fEmail.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0) + (fRole ? 1 : 0) + (from || to ? 1 : 0));
 	const allSelected = $derived(items.length > 0 && items.every((u) => selected.includes(u.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
 	$effect(() => { params; selected = []; });
@@ -142,7 +173,7 @@
 	$effect(() => {
 		if (!usersQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
 			currentPage = 1;
-			void gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+			void gotoSamePage(searchFor(1));
 		}
 	});
 
@@ -160,6 +191,9 @@
 					if (next.email) p.set('email', next.email as string);
 					if (next.name) p.set('name', next.name as string);
 					if (next.status !== 'all') p.set('status', next.status as string);
+					if (next.role) p.set('role', next.role);
+					if (next.from) p.set('from', next.from);
+					if (next.to) p.set('to', next.to);
 					return fetchJson<{ data: UserRow[]; meta: { total: number } }>(`/api/admin/users?${p.toString()}`, { signal });
 				}
 			});
@@ -179,6 +213,9 @@
 		fNameDebounced = fName.trim();
 		const statusParam = readStringParam('status', [...USERS_STATUS_VALUES]);
 		fStatus = (statusParam as 'active' | 'suspended') ?? 'all';
+		fRole = readStringParam('role') ?? '';
+		from = readStringParam('from') ?? '';
+		to = readStringParam('to') ?? '';
 		const sortParam = readStringParam('sort');
 		const mapped = sortParam ? SORT_FROM_API[sortParam] : null;
 		if (mapped) {
@@ -194,7 +231,7 @@
 		fEmailDebounced = fEmail.trim();
 		fNameDebounced = fName.trim();
 		currentPage = 1;
-		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmailDebounced, name: fNameDebounced, status: fStatus }));
+		await gotoSamePage(searchFor(1));
 	}
 
 	function resetFilters() {
@@ -203,6 +240,9 @@
 		fEmailDebounced = '';
 		fNameDebounced = '';
 		fStatus = 'all';
+		fRole = '';
+		from = '';
+		to = '';
 		void applyFilters();
 	}
 
@@ -214,7 +254,7 @@
 			sortDir = SORT_API[key].default;
 		}
 		currentPage = 1;
-		gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+		gotoSamePage(searchFor(1));
 	}
 
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
@@ -247,13 +287,13 @@
 		const next = Math.max(1, Math.min(pageCount, p));
 		if (next === currentPage) return;
 		currentPage = next;
-		await gotoSamePage(buildSearch({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+		await gotoSamePage(searchFor(currentPage));
 	}
 
 	async function setPageSize(s: number) {
 		pageSize = (s as 10 | 25 | 50 | 100);
 		currentPage = 1;
-		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, sort: SORT_API[sortKey][sortDir], email: fEmail, name: fName, status: fStatus }));
+		await gotoSamePage(searchFor(1));
 	}
 
 	let fDebounce: ReturnType<typeof setTimeout> | null = null;
@@ -296,6 +336,28 @@
 					void applyFilters();
 				}}
 			/>
+			<AdminFacetedFilter
+				title={t().admin.editRoles}
+				values={fRole ? [fRole] : []}
+				multiple={false}
+				options={roleOptions}
+				onChange={(values) => {
+					fRole = values[0] ?? '';
+					void applyFilters();
+				}}
+			/>
+			<div class="w-full sm:w-56">
+				<DateRangePicker
+					{from}
+					{to}
+					locale={locale.current}
+					onChange={(f, value) => {
+						from = f;
+						to = value;
+						void applyFilters();
+					}}
+				/>
+			</div>
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}

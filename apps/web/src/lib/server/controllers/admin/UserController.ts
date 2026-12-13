@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
-import { and, desc, eq, like, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, like, lte, sql } from 'drizzle-orm';
 import { createDb } from '../../db';
-import { userRoles, users } from '../../db/schema';
+import { roles, userRoles, users } from '../../db/schema';
 import type { Env } from '../../http/middleware';
 import { created, fail, ok, paginated } from '../../http/response';
 import type { StoreUser, UpdateUser } from '../../requests/user';
@@ -9,19 +9,25 @@ import { hashPassword, revokeUserSessions } from '../../auth';
 import { resolveRoleIds, rolesOf } from '../../services/rbac';
 
 export async function index(c: Context<Env>) {
-	const { sort, page, limit, email, name, status } = c.req.valid('query' as never) as {
+	const { sort, page, limit, email, name, status, role, from, to } = c.req.valid('query' as never) as {
 		sort: 'created_desc' | 'created_asc' | 'email_asc' | 'email_desc' | 'name_asc' | 'name_desc' | 'status_asc' | 'status_desc';
 		page: number;
 		limit: number;
 		email?: string;
 		name?: string;
 		status?: 'active' | 'suspended';
+		role?: string;
+		from?: string;
+		to?: string;
 	};
 	const db = createDb(c.env.DB);
 	const where = [];
 	if (email) where.push(like(users.email, `%${email}%`));
 	if (name) where.push(like(users.name, `%${name}%`));
 	if (status) where.push(eq(users.status, status));
+	if (role) where.push(sql`${users.id} IN (SELECT ${userRoles.userId} FROM ${userRoles} INNER JOIN ${roles} ON ${roles.id} = ${userRoles.roleId} WHERE ${roles.slug} = ${role})`);
+	if (from) where.push(gte(users.createdAt, `${from} 00:00:00`));
+	if (to) where.push(lte(users.createdAt, `${to} 23:59:59`));
 	const total = (await db.select({ count: sql<number>`count(*)` }).from(users).where(where.length ? and(...where) : undefined).get())?.count ?? 0;
 	const orderBy =
 		sort === 'created_asc'

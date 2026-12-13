@@ -145,7 +145,7 @@
 <svelte:head><title>{t().admin.newProduct} — Admin</title></svelte:head>
 
 <div class="w-full max-w-3xl space-y-4 px-4 py-6 lg:px-8">
-	<AdminPageHeader title={t().admin.newProduct} />
+	<AdminPageHeader title={t().admin.productsTitle} description={t().admin.newProduct} />
 
 	{#if !canView && ready}
 		<AdminEmptyState title={t().admin.noAccess} />

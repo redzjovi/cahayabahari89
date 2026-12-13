@@ -38,6 +38,7 @@
 	let bulkDeleting = $state(false);
 	let bulkError = $state('');
 	let fLoc = $state('all');
+	let fVisible = $state<'all' | 'visible' | 'hidden'>('all');
 	let show = $state({ order: true, location: true, label: true, link: true, visible: true });
 	const showCount = $derived([show.order, show.location, show.label, show.link, show.visible].filter(Boolean).length);
 	const colCount = $derived(2 + showCount);
@@ -68,11 +69,13 @@
 			if (!res.ok) throw new Error('load');
 			const data = (await res.json()) as { data: MenuRow[]; meta: { total: number } };
 			const all = data.data;
-			items = fLoc === 'all' ? all : all.filter((m) => m.location === fLoc);
-			total = fLoc === 'all' ? data.meta.total : items.length;
+			items = all
+				.filter((m) => fLoc === 'all' || m.location === fLoc)
+				.filter((m) => fVisible === 'all' || (fVisible === 'visible' ? m.visible === 1 : m.visible !== 1));
+			total = fLoc === 'all' && fVisible === 'all' ? data.meta.total : items.length;
 			if (items.length === 0 && currentPage > 1) {
 				currentPage = 1;
-				await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: fLoc }));
+				await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: fLoc, visible: fVisible }));
 				await load();
 				return;
 			}
@@ -88,6 +91,8 @@
 		if (adminSession.user) { /* layout already cached */ } else if (!(await adminSession.refresh())) return;
 		const locParam = readStringParam('loc', ['all', 'header', 'social']);
 		if (locParam) fLoc = locParam;
+		const visibleParam = readStringParam('visible', ['visible', 'hidden']);
+		if (visibleParam) fVisible = visibleParam as 'visible' | 'hidden';
 		currentPage = readIntParam('page', 1);
 		pageSize = (readIntParam('limit', 10, [...PAGE_SIZES]) as 10 | 25 | 50 | 100);
 		await load();
@@ -96,7 +101,22 @@
 	async function applyLoc(loc: string) {
 		fLoc = loc;
 		currentPage = 1;
-		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc }));
+		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc, visible: fVisible }));
+		await load();
+	}
+
+	async function applyVisible(visible: string) {
+		fVisible = (visible as 'visible' | 'hidden') || 'all';
+		currentPage = 1;
+		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: fLoc, visible: fVisible }));
+		await load();
+	}
+
+	async function resetFilters() {
+		fLoc = 'all';
+		fVisible = 'all';
+		currentPage = 1;
+		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: 'all', visible: 'all' }));
 		await load();
 	}
 
@@ -281,14 +301,14 @@
 		const next = Math.max(1, Math.min(pageCount, p));
 		if (next === currentPage) return;
 		currentPage = next;
-		await gotoSamePage(buildSearch({ page: next, limit: pageSize, loc: fLoc }));
+		await gotoSamePage(buildSearch({ page: next, limit: pageSize, loc: fLoc, visible: fVisible }));
 		await load();
 	}
 
 	async function setPageSize(s: number) {
 		pageSize = (s as 10 | 25 | 50 | 100);
 		currentPage = 1;
-		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: fLoc }));
+		await gotoSamePage(buildSearch({ page: 1, limit: pageSize, loc: fLoc, visible: fVisible }));
 		await load();
 	}
 </script>
@@ -310,7 +330,7 @@
 	{#if !canView}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminTableToolbar isFiltered={fLoc !== 'all'} onReset={() => void applyLoc('all')}>
+		<AdminTableToolbar isFiltered={fLoc !== 'all' || fVisible !== 'all'} onReset={() => void resetFilters()}>
 			<AdminFacetedFilter
 				title={t().admin.locationCol}
 				values={fLoc === 'all' ? [] : [fLoc]}
@@ -320,6 +340,16 @@
 					{ value: 'social', label: t().admin.socialLoc }
 				]}
 				onChange={(values) => void applyLoc(values[0] ?? 'all')}
+			/>
+			<AdminFacetedFilter
+				title={t().admin.visibility}
+				values={fVisible === 'all' ? [] : [fVisible]}
+				multiple={false}
+				options={[
+					{ value: 'visible', label: t().admin.visibleCol },
+					{ value: 'hidden', label: t().admin.hidden }
+				]}
+				onChange={(values) => void applyVisible(values[0] ?? 'all')}
 			/>
 			<span class="text-xs text-muted-foreground">{fLoc === 'all' ? t().admin.menusReorderAll : t().admin.menusReorderHint}</span>
 			{#if reordering}

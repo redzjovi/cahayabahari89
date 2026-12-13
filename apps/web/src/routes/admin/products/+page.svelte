@@ -55,7 +55,7 @@
 	let fStatus = $state('all');
 	let authed = $state(false);
 
-	let show = $state({ sku: true, category: true, price: true, status: true, updated: true });
+	let show = $state({ sku: true, category: true, price: true, status: true, updated: false });
 
 	type SortKey = 'name' | 'updated' | 'price' | 'status';
 	const SORT_API: Record<SortKey, { asc: string; desc: string; default: 'asc' | 'desc' }> = {

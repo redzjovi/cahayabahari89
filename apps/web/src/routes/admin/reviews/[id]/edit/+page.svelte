@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import ReviewForm, { type ReviewInitial } from '$lib/components/ReviewForm.svelte';
@@ -30,7 +31,7 @@
 <svelte:head><title>{t().admin.editReview} — Admin</title></svelte:head>
 
 <section class="w-full max-w-3xl px-4 py-6 lg:px-8">
-	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editReview}</h1>
+	<AdminPageHeader title={t().admin.reviewsTitle} description={t().admin.editReview} />
 	{#if loading}
 		<p class="mt-6 text-muted-foreground">…</p>
 	{:else if error}

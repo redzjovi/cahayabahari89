@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
@@ -60,7 +61,7 @@
 <svelte:head><title>{t().admin.createUser} — Admin</title></svelte:head>
 
 <section class="w-full max-w-3xl px-4 py-6 lg:px-8">
-	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.createUser}</h1>
+	<AdminPageHeader title={t().admin.users} description={t().admin.createUser} />
 
 	{#if !canView && ready}
 		<p class="mt-6 rounded-xl border p-6 text-muted-foreground">{t().admin.noAccess}</p>

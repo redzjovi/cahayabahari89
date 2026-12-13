@@ -4,12 +4,14 @@
 	import { adminSession } from '$lib/admin-session.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { PAGE_SIZES, readIntParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
+	import { PAGE_SIZES, readIntParam, readStringParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
 	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
@@ -32,6 +34,24 @@
 	let bulkError = $state('');
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
+	let fSlug = $state('');
+	let fName = $state('');
+	let fSlugDebounced = $state('');
+	let fNameDebounced = $state('');
+	type SortKey = 'slug' | 'name' | 'users' | 'permissions';
+	const SORT_API: Record<SortKey, { asc: string; desc: string; default: 'asc' | 'desc' }> = {
+		slug: { asc: 'slug_asc', desc: 'slug_desc', default: 'asc' },
+		name: { asc: 'name_asc', desc: 'name_desc', default: 'asc' },
+		users: { asc: 'users_asc', desc: 'users_desc', default: 'desc' },
+		permissions: { asc: 'permissions_asc', desc: 'permissions_desc', default: 'desc' }
+	};
+	const SORT_FROM_API: Record<string, { key: SortKey; dir: 'asc' | 'desc' }> = {};
+	for (const [key, value] of Object.entries(SORT_API)) {
+		SORT_FROM_API[value.asc] = { key: key as SortKey, dir: 'asc' };
+		SORT_FROM_API[value.desc] = { key: key as SortKey, dir: 'desc' };
+	}
+	let sortKey = $state<SortKey>('slug');
+	let sortDir = $state<'asc' | 'desc'>('asc');
 	let show = $state({ slug: true, name: true, users: true, permissions: true });
 	const colCount = $derived(2 + [show.slug, show.name, show.users, show.permissions].filter(Boolean).length);
 	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
@@ -39,14 +59,22 @@
 	let errorMsg = $state('');
 	const canView = $derived(adminSession.can('roles.manage'));
 	const queryClient = useQueryClient();
-	const params = $derived({ page: currentPage, limit: pageSize });
+	const params = $derived({
+		page: currentPage,
+		limit: pageSize,
+		sort: SORT_API[sortKey][sortDir],
+		slug: fSlugDebounced,
+		name: fNameDebounced
+	});
 	const rolesQuery = createQuery(() => ({
 		queryKey: qk.roles(params),
 		enabled: authed && canView,
 		placeholderData: keepPreviousData,
 		staleTime: 30_000,
 		queryFn: async ({ signal }) => {
-			const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit));
+			const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit)); p.set('sort',params.sort);
+			if (params.slug) p.set('slug', params.slug);
+			if (params.name) p.set('name', params.name);
 			return fetchJson<{ data: RoleRow[]; meta: { total: number } }>(`/api/admin/roles?${p.toString()}`, { signal });
 		}
 	}));
@@ -59,7 +87,18 @@
 	const displayError=$derived(errorMsg||queryError);
 	$effect(()=>{ params; selected=[]; });
 	$effect(()=>{ if(!rolesQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(buildSearch({page:1,limit:pageSize})); }});
-	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; fSlug=readStringParam('slug')??''; fName=readStringParam('name')??''; fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); const sp=readStringParam('sort'); const mapped=sp?SORT_FROM_API[sp]:null; if(mapped){sortKey=mapped.key; sortDir=mapped.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	function searchFor(page:number){ return buildSearch({ page, limit:pageSize, sort:SORT_API[sortKey][sortDir], slug:fSlugDebounced, name:fNameDebounced }); }
+	function currentSortApi(){ return SORT_API[sortKey][sortDir]; }
+	$effect(()=>{ if(currentPage<pageCount && authed && canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey:qk.roles(next), staleTime:30_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort); if(next.slug) p.set('slug',next.slug); if(next.name) p.set('name',next.name); return fetchJson<{data:RoleRow[];meta:{total:number}}>(`/api/admin/roles?${p.toString()}`,{signal}); }}); } });
+	let textDebounce: ReturnType<typeof setTimeout> | null = null;
+	function onSearchInput(){ if(textDebounce) clearTimeout(textDebounce); textDebounce=setTimeout(()=>applyFilters(),1000); }
+	function applyFilters(){ if(textDebounce){clearTimeout(textDebounce); textDebounce=null;} fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); currentPage=1; void gotoSamePage(searchFor(1)); }
+	function resetFilters(){ fSlug=''; fName=''; fSlugDebounced=''; fNameDebounced=''; currentPage=1; void gotoSamePage(searchFor(1)); }
+	function toggleSort(key:SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else { sortKey=key; sortDir=SORT_API[key].default; } currentPage=1; void gotoSamePage(searchFor(1)); }
+	function ariaSort(key:SortKey):'ascending'|'descending'|'none'{ if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
+	function sortLabel(key:SortKey,col:string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
+	function sortIndicator(key:SortKey){ if(sortKey!==key) return '↕'; return sortDir==='asc'?'▲':'▼'; }
 	function apiError(json: unknown){ const j=json as {message?:string;errors?:Record<string,string|string[]>}; const e=j.message??Object.values(j.errors??{}).flat().join(' ')??''; if(e.includes('assigned')) return t().admin.roleDeleteBlocked; return e||t().admin.loadFail; }
 	async function deleteRole(slug:string){ errorMsg=''; deleting=true; try{ const res=await adminSession.api(`/api/admin/roles/${slug}`,{method:'DELETE'}); if(!res.ok){ errorMsg=apiError(await res.json()); return;} confirmingRole=null; selected=selected.filter((id)=>id!==(items.find((item)=>item.slug===slug)?.id??-1)); toast.success(t().admin.saved); queryClient.invalidateQueries({queryKey:['admin','roles']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); }catch{ errorMsg=t().admin.loadFail; } finally { deleting=false; } }
 	const allSelected = $derived(items.length > 0 && items.every((r) => selected.includes(r.id)));
@@ -67,8 +106,8 @@
 	function toggleAll(checked: boolean){ selected = checked ? items.map((item)=>item.id) : []; }
 	function toggleOne(id: number, checked: boolean){ selected = checked ? [...selected, id] : selected.filter((item)=>item!==id); }
 	async function bulkRemove(){ bulkError=''; bulkDeleting=true; const targets=items.filter((item)=>selected.includes(item.id)); const remaining=new Set(selected); const failures:string[]=[]; try{ for(const role of targets){ try{ const res=await adminSession.api(`/api/admin/roles/${role.slug}`,{method:'DELETE'}); if(res.ok) remaining.delete(role.id); else failures.push(role.name); }catch{ failures.push(role.name); } } selected=[...remaining]; if(failures.length){ bulkError=`${t().admin.bulkDeleteFailed} ${failures.join(', ')}`; return; } bulkConfirm=false; selected=[]; toast.success(t().admin.saved); queryClient.invalidateQueries({queryKey:['admin','roles']}); queryClient.invalidateQueries({queryKey: qk.authMe()}); } finally { bulkDeleting=false; } }
-	async function setPage(p:number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(buildSearch({page:currentPage,limit:pageSize})); }
-	async function setPageSize(s:number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(buildSearch({page:1,limit:pageSize})); }
+	async function setPage(p:number){ const next=Math.max(1,Math.min(pageCount,p)); if(next===currentPage) return; currentPage=next; await gotoSamePage(searchFor(next)); }
+	async function setPageSize(s:number){ pageSize=(s as 10|25|50|100); currentPage=1; await gotoSamePage(searchFor(1)); }
 </script>
 
 <svelte:head><title>{t().admin.roles} — Admin</title></svelte:head>
@@ -88,18 +127,22 @@
 	{#if !canView}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<div class="flex justify-end">
-			<AdminViewOptions
-				columns={[
-					{ key: 'slug', label: t().admin.roleSlug },
-					{ key: 'name', label: t().admin.roleName },
-					{ key: 'users', label: t().admin.users },
-					{ key: 'permissions', label: t().admin.permissionsTitle }
-				]}
-				show={show}
-				onToggle={(key) => toggleColumn(key as keyof typeof show)}
-			/>
-		</div>
+		<AdminTableToolbar isFiltered={fSlug.trim() !== '' || fName.trim() !== ''} onReset={resetFilters}>
+			<Input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.roleSlug} class="h-8 w-full sm:w-40" />
+			<Input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.roleName} class="h-8 w-full sm:w-48" />
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'slug', label: t().admin.roleSlug },
+						{ key: 'name', label: t().admin.roleName },
+						{ key: 'users', label: t().admin.users },
+						{ key: 'permissions', label: t().admin.permissionsTitle }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
+		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
 			<div class="overflow-x-auto">
@@ -109,10 +152,38 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							{#if show.slug}<Table.Head>{t().admin.roleSlug}</Table.Head>{/if}
-							{#if show.name}<Table.Head>{t().admin.roleName}</Table.Head>{/if}
-							{#if show.users}<Table.Head class="text-right">{t().admin.users}</Table.Head>{/if}
-							{#if show.permissions}<Table.Head>{t().admin.permissionsTitle}</Table.Head>{/if}
+							{#if show.slug}
+								<Table.Head aria-sort={ariaSort('slug')}>
+									<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.roleSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
+										{t().admin.roleSlug}
+										<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.name}
+								<Table.Head aria-sort={ariaSort('name')}>
+									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.roleName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+										{t().admin.roleName}
+										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.users}
+								<Table.Head class="text-right" aria-sort={ariaSort('users')}>
+									<button type="button" onclick={() => toggleSort('users')} aria-label={sortLabel('users', t().admin.users)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'users' ? 'text-foreground' : ''}">
+										{t().admin.users}
+										<span class="text-[10px] {sortKey === 'users' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('users')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.permissions}
+								<Table.Head aria-sort={ariaSort('permissions')}>
+									<button type="button" onclick={() => toggleSort('permissions')} aria-label={sortLabel('permissions', t().admin.permissionsTitle)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'permissions' ? 'text-foreground' : ''}">
+										{t().admin.permissionsTitle}
+										<span class="text-[10px] {sortKey === 'permissions' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('permissions')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>

@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { createDb } from '../../db';
 import { permissions, rolePermissions, roles, userRoles } from '../../db/schema';
 import type { Env } from '../../http/middleware';
@@ -8,13 +8,50 @@ import type { StoreRole, UpdateRole } from '../../requests/role';
 import { resolvePermissionIds } from '../../services/rbac';
 
 export async function index(c: Context<Env>) {
-	const { page, limit } = c.req.valid('query' as never) as { page: number; limit: number };
+	const { page, limit, sort, slug, name } = c.req.valid('query' as never) as {
+		page: number;
+		limit: number;
+		sort:
+			| 'slug_asc'
+			| 'slug_desc'
+			| 'name_asc'
+			| 'name_desc'
+			| 'users_asc'
+			| 'users_desc'
+			| 'permissions_asc'
+			| 'permissions_desc';
+		slug?: string;
+		name?: string;
+	};
 	const db = createDb(c.env.DB);
-	const total = (await db.select({ count: sql<number>`count(*)` }).from(roles).get())?.count ?? 0;
+	const where = [];
+	if (slug) where.push(like(roles.slug, `%${slug}%`));
+	if (name) where.push(like(roles.name, `%${name}%`));
+	const clause = where.length ? and(...where) : undefined;
+	const total = (await db.select({ count: sql<number>`count(*)` }).from(roles).where(clause).get())?.count ?? 0;
+	const usersCount = sql`(SELECT count(*) FROM ${userRoles} WHERE ${userRoles.roleId} = ${roles.id})`;
+	const permsCount = sql`(SELECT count(*) FROM ${rolePermissions} WHERE ${rolePermissions.roleId} = ${roles.id})`;
+	const orderBy =
+		sort === 'slug_desc'
+			? desc(roles.slug)
+			: sort === 'name_asc'
+				? roles.name
+				: sort === 'name_desc'
+					? desc(roles.name)
+					: sort === 'users_asc'
+						? usersCount
+						: sort === 'users_desc'
+							? desc(usersCount)
+							: sort === 'permissions_asc'
+								? permsCount
+								: sort === 'permissions_desc'
+									? desc(permsCount)
+									: roles.slug;
 	const rows = await db
 		.select()
 		.from(roles)
-		.orderBy(roles.slug)
+		.where(clause)
+		.orderBy(orderBy)
 		.limit(limit)
 		.offset((page - 1) * limit)
 		.all();
