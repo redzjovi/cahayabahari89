@@ -2,31 +2,33 @@
 	import { t, locale } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { PAGE_SIZES, readIntParam, readStringParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
+	import { PAGE_SIZES } from '$lib/admin-pagination';
 	import { preview } from '$lib/preview.svelte';
 	import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
-	import AdminFilterBar from '$lib/components/admin/AdminFilterBar.svelte';
-	import AdminTableCard from '$lib/components/admin/AdminTableCard.svelte';
-	import AdminRecordList from '$lib/components/admin/AdminRecordList.svelte';
+	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
 	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ImageIcon from '@lucide/svelte/icons/image';
+	import Settings2 from '@lucide/svelte/icons/settings-2';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 
 	type ProductRow = {
@@ -48,6 +50,8 @@
 	let fStatus = $state('all');
 	let authed = $state(false);
 
+	let show = $state({ sku: true, category: true, price: true, status: true, updated: true });
+
 	type SortKey = 'name' | 'updated' | 'price' | 'status';
 	const SORT_API: Record<SortKey, { asc: string; desc: string; default: 'asc' | 'desc' }> = {
 		name: { asc: 'name_asc', desc: 'name_desc', default: 'asc' },
@@ -67,7 +71,8 @@
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 
-	const canView = $derived(adminSession.can('products.write'));
+	const canRead = $derived(adminSession.can('products.read'));
+	const canWrite = $derived(adminSession.can('products.write'));
 
 	function currentSortApi(): string {
 		const m = SORT_API[sortKey];
@@ -75,15 +80,15 @@
 	}
 
 	function currentSearchHref(): string {
-		return buildSearch({
-			page: currentPage,
-			limit: pageSize,
-			sort: currentSortApi(),
-			name: fNameDebounced,
-			sku: fSkuDebounced,
-			cat: fCat,
-			status: fStatus
-		});
+		const sp = new URLSearchParams();
+		sp.set('page', String(currentPage));
+		sp.set('limit', String(pageSize));
+		sp.set('sort', currentSortApi());
+		sp.set('status', fStatus);
+		if (fNameDebounced) sp.set('name', fNameDebounced);
+		if (fSkuDebounced) sp.set('sku', fSkuDebounced);
+		if (fCat) sp.set('cat', fCat);
+		return `${page.url.pathname}?${sp.toString()}`;
 	}
 
 	const queryClient = useQueryClient();
@@ -100,7 +105,7 @@
 
 	const productsQuery = createQuery(() => ({
 		queryKey: qk.products(params),
-		enabled: authed && canView,
+		enabled: authed && canRead,
 		placeholderData: keepPreviousData,
 		staleTime: 30_000,
 		gcTime: 10 * 60_000,
@@ -109,18 +114,17 @@
 			p.set('page', String(params.page));
 			p.set('limit', String(params.limit));
 			p.set('sort', params.sort as string);
+			p.set('status', params.status);
 			if (params.name) p.set('name', params.name as string);
 			if (params.sku) p.set('sku', params.sku as string);
 			if (params.cat) p.set('cat', params.cat as string);
-			if (params.status !== 'all') p.set('status', params.status as string);
-			// products are public endpoint but reuse adminFetch for consistent auth header
 			return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 		}
 	}));
 
 	const catsQuery = createQuery(() => ({
 		queryKey: qk.categoriesList(),
-		enabled: authed && canView,
+		enabled: authed && canRead,
 		staleTime: 5 * 60_000,
 		gcTime: 15 * 60_000,
 		queryFn: async ({ signal }) => fetchJson<{ data: CatRow[] }>(`/api/categories?page=1&limit=100`, { signal })
@@ -135,16 +139,40 @@
 	const queryError = $derived(productsQuery.error || catsQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
 	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fSku.trim() ? 1 : 0) + (fCat ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const columnCount = $derived(1 + (canWrite ? 1 : 0) + (show.price ? 1 : 0) + (show.status ? 1 : 0) + (show.updated ? 1 : 0));
+
+	function syncFromUrl() {
+		const sp = page.url.searchParams;
+		fName = sp.get('name') ?? '';
+		fSku = sp.get('sku') ?? '';
+		fNameDebounced = fName.trim();
+		fSkuDebounced = fSku.trim();
+		fCat = sp.get('cat') ?? '';
+		const status = sp.get('status');
+		fStatus = status === 'active' || status === 'draft' ? status : 'all';
+		const sort = sp.get('sort');
+		const mapped = sort ? SORT_FROM_API[sort] : null;
+		if (mapped) {
+			sortKey = mapped.key;
+			sortDir = mapped.dir;
+		}
+		const p = Number(sp.get('page') ?? 1);
+		currentPage = Number.isInteger(p) && p > 0 ? p : 1;
+		const l = Number(sp.get('limit') ?? 10);
+		pageSize = (PAGE_SIZES.includes(l as 10 | 25 | 50 | 100) ? l : 10) as 10 | 25 | 50 | 100;
+	}
+
+	afterNavigate(() => syncFromUrl());
 
 	$effect(() => {
 		if (!productsQuery.isPending && items.length === 0 && currentPage > 1 && total > 0) {
 			currentPage = 1;
-			void gotoSamePage(currentSearchHref());
+			void applyFilters();
 		}
 	});
 
 	$effect(() => {
-		if (currentPage < pageCount && authed && canView) {
+		if (currentPage < pageCount && authed && canRead) {
 			const next = { ...params, page: currentPage + 1 };
 			queryClient.prefetchQuery({
 				queryKey: qk.products(next),
@@ -154,10 +182,10 @@
 					p.set('page', String(next.page));
 					p.set('limit', String(next.limit));
 					p.set('sort', next.sort as string);
+					p.set('status', next.status);
 					if (next.name) p.set('name', next.name as string);
 					if (next.sku) p.set('sku', next.sku as string);
 					if (next.cat) p.set('cat', next.cat as string);
-					if (next.status !== 'all') p.set('status', next.status as string);
 					return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 				}
 			});
@@ -169,24 +197,7 @@
 		if (adminSession.user) authed = true;
 		else authed = await adminSession.refresh();
 		if (!authed) return;
-		const nameParam = readStringParam('name');
-		if (nameParam) fName = nameParam;
-		const skuParam = readStringParam('sku');
-		if (skuParam) fSku = skuParam;
-		fNameDebounced = fName.trim();
-		fSkuDebounced = fSku.trim();
-		const catParam = readStringParam('cat');
-		if (catParam) fCat = catParam;
-		const statusParam = readStringParam('status', ['active', 'draft']);
-		if (statusParam) fStatus = statusParam;
-		const sortParam = readStringParam('sort');
-		const mapped = sortParam ? SORT_FROM_API[sortParam] : null;
-		if (mapped) {
-			sortKey = mapped.key;
-			sortDir = mapped.dir;
-		}
-		currentPage = readIntParam('page', 1);
-		pageSize = (readIntParam('limit', 10, [...PAGE_SIZES]) as 10 | 25 | 50 | 100);
+		syncFromUrl();
 	});
 
 	function apiError(json: unknown): string {
@@ -217,6 +228,13 @@
 		}
 	}
 
+	async function applyFilters(replace = false) {
+		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
+		fNameDebounced = fName.trim();
+		fSkuDebounced = fSku.trim();
+		await goto(currentSearchHref(), { replaceState: replace, noScroll: true, keepFocus: true });
+	}
+
 	function toggleSort(key: SortKey) {
 		if (sortKey === key) {
 			sortDir = sortDir === 'asc' ? 'desc' : 'asc';
@@ -225,9 +243,7 @@
 			sortDir = SORT_API[key].default;
 		}
 		currentPage = 1;
-		void (async () => {
-			await gotoSamePage(currentSearchHref());
-		})();
+		void applyFilters();
 	}
 
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
@@ -265,21 +281,13 @@
 		const next = Math.max(1, Math.min(pageCount, p));
 		if (next === currentPage) return;
 		currentPage = next;
-		await gotoSamePage(currentSearchHref());
+		await applyFilters();
 	}
 
 	async function setPageSize(s: number) {
 		pageSize = (s as 10 | 25 | 50 | 100);
 		currentPage = 1;
-		await gotoSamePage(currentSearchHref());
-	}
-
-	async function applyFilters() {
-		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
-		fNameDebounced = fName.trim();
-		fSkuDebounced = fSku.trim();
-		currentPage = 1;
-		await gotoSamePage(currentSearchHref());
+		await applyFilters();
 	}
 
 	function resetFilters() {
@@ -289,21 +297,26 @@
 		fSkuDebounced = '';
 		fCat = '';
 		fStatus = 'all';
+		currentPage = 1;
 		void applyFilters();
 	}
 
 	let textDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput() {
 		if (textDebounce) clearTimeout(textDebounce);
-		textDebounce = setTimeout(() => void applyFilters(), 1000);
+		textDebounce = setTimeout(() => void applyFilters(true), 1000);
+	}
+
+	function toggleColumn(key: keyof typeof show) {
+		show = { ...show, [key]: !show[key] };
 	}
 </script>
 
 <svelte:head><title>{t().admin.productsTitle} — Admin</title></svelte:head>
 
-<div class="space-y-4 p-4 lg:p-6">
+<div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
 	<AdminPageHeader title={t().admin.productsTitle}>
-		{#if canView}
+		{#if canWrite}
 			<Button href={localize('/admin/products/new', locale.current)}>
 				<Plus class="size-4" />
 				{t().admin.newItem}
@@ -314,74 +327,115 @@
 	{#if displayError}
 		<p class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{displayError}</p>
 	{/if}
-	{#if isFetching && !loading}
-		<p class="text-xs text-muted">Updating…</p>
-	{/if}
 
-	{#if !canView}
+	{#if !canRead}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminFilterBar activeCount={activeFilterCount} onReset={resetFilters} onApply={applyFilters}>
-			<label class="grid gap-1.5">
-				<span class="text-xs font-medium text-muted">{t().admin.productName}</span>
-				<Input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.productName} />
-			</label>
-			<label class="grid gap-1.5">
-				<span class="text-xs font-medium text-muted">{t().admin.sku}</span>
-				<Input bind:value={fSku} oninput={onSearchInput} placeholder={t().admin.sku} />
-			</label>
-			<label class="grid gap-1.5">
-				<span class="text-xs font-medium text-muted">{t().admin.categoryCol}</span>
-				<select
-					bind:value={fCat}
-					onchange={() => void applyFilters()}
-					class="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-				>
-					<option value="">{t().admin.allCategories}</option>
-					{#each cats as c (c.id)}<option value={c.slug}>{c.name}</option>{/each}
-				</select>
-			</label>
-			<label class="grid gap-1.5">
-				<span class="text-xs font-medium text-muted">{t().admin.statusCol}</span>
-				<select
-					bind:value={fStatus}
-					onchange={() => void applyFilters()}
-					class="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-				>
-					<option value="all">{t().admin.statusAll}</option>
-					<option value="active">{t().admin.active}</option>
-					<option value="draft">{t().admin.draft}</option>
-				</select>
-			</label>
-		</AdminFilterBar>
-
-		{#if loading}
-			<div class="rounded-xl border bg-card p-6 text-sm text-muted">…</div>
-		{:else if items.length === 0}
-			<AdminEmptyState title={t().admin.noResults} />
-		{:else}
-			<div class="hidden md:block">
-				<AdminTableCard>
-					{#snippet toolbar()}
-						<div class="flex items-center justify-between gap-2 text-xs text-muted">
-							<span>{items.length} / {total}</span>
-							{#if isFetching}<span>Updating…</span>{/if}
-						</div>
+		<div class="flex items-center justify-between gap-2">
+			<div class="flex flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center">
+				<div class="relative w-full sm:w-40 lg:w-64">
+					<Search class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+					<Input
+						bind:value={fName}
+						oninput={onSearchInput}
+						placeholder={t().admin.search}
+						class="h-8 w-full pl-8"
+					/>
+				</div>
+				<Input
+					bind:value={fSku}
+					oninput={onSearchInput}
+					placeholder={t().admin.sku}
+					class="h-8 w-full sm:w-28"
+				/>
+				<div class="flex flex-wrap gap-2">
+					<AdminFacetedFilter
+						title={t().admin.categoryCol}
+						value={fCat}
+						allLabel={t().admin.allCategories}
+						options={cats.map((c) => ({ value: c.slug, label: c.name }))}
+						onChange={(value) => {
+							fCat = value;
+							currentPage = 1;
+							void applyFilters();
+						}}
+					/>
+					<AdminFacetedFilter
+						title={t().admin.statusCol}
+						value={fStatus === 'all' ? '' : fStatus}
+						allLabel={t().admin.statusAll}
+						options={[
+							{ value: 'active', label: t().admin.active },
+							{ value: 'draft', label: t().admin.draft }
+						]}
+						onChange={(value) => {
+							fStatus = value || 'all';
+							currentPage = 1;
+							void applyFilters();
+						}}
+					/>
+				</div>
+				{#if activeFilterCount > 0}
+					<Button variant="ghost" size="sm" class="h-8 px-2" onclick={resetFilters}>
+						<X class="size-4" />
+						{t().admin.resetFilters}
+					</Button>
+				{/if}
+				{#if isFetching && !loading}
+					<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
+				{/if}
+			</div>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="outline" size="sm" class="h-8 gap-2">
+							<Settings2 class="size-4" />
+							{t().admin.view}
+						</Button>
 					{/snippet}
-					<Table.Root>
-						<Table.Header>
-							<Table.Row>
-								<Table.Head aria-sort={ariaSort('name')}>
-									<button
-										type="button"
-										onclick={() => toggleSort('name')}
-										aria-label={sortLabel('name', t().admin.productName)}
-										class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}"
-									>
-										{t().admin.productName}
-										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-									</button>
-								</Table.Head>
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-40">
+					<DropdownMenu.Item onSelect={() => toggleColumn('sku')} class="gap-2">
+						<span class="flex size-4 items-center justify-center">{#if show.sku}<Check class="size-4" />{/if}</span>
+						{t().admin.sku}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => toggleColumn('category')} class="gap-2">
+						<span class="flex size-4 items-center justify-center">{#if show.category}<Check class="size-4" />{/if}</span>
+						{t().admin.categoryCol}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => toggleColumn('price')} class="gap-2">
+						<span class="flex size-4 items-center justify-center">{#if show.price}<Check class="size-4" />{/if}</span>
+						{t().admin.priceIdr}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => toggleColumn('status')} class="gap-2">
+						<span class="flex size-4 items-center justify-center">{#if show.status}<Check class="size-4" />{/if}</span>
+						{t().admin.statusCol}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={() => toggleColumn('updated')} class="gap-2">
+						<span class="flex size-4 items-center justify-center">{#if show.updated}<Check class="size-4" />{/if}</span>
+						{t().admin.updatedCol}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		</div>
+
+		<div class="overflow-hidden rounded-md border">
+			<div class="overflow-x-auto">
+				<Table.Root class="min-w-[760px]">
+					<Table.Header>
+						<Table.Row>
+							<Table.Head aria-sort={ariaSort('name')}>
+								<button
+									type="button"
+									onclick={() => toggleSort('name')}
+									aria-label={sortLabel('name', t().admin.productName)}
+									class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}"
+								>
+									{t().admin.productName}
+									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+								</button>
+							</Table.Head>
+							{#if show.price}
 								<Table.Head aria-sort={ariaSort('price')}>
 									<button
 										type="button"
@@ -393,6 +447,8 @@
 										<span class="text-[10px] {sortKey === 'price' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('price')}</span>
 									</button>
 								</Table.Head>
+							{/if}
+							{#if show.status}
 								<Table.Head aria-sort={ariaSort('status')}>
 									<button
 										type="button"
@@ -404,6 +460,8 @@
 										<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
 									</button>
 								</Table.Head>
+							{/if}
+							{#if show.updated}
 								<Table.Head aria-sort={ariaSort('updated')}>
 									<button
 										type="button"
@@ -415,39 +473,62 @@
 										<span class="text-[10px] {sortKey === 'updated' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('updated')}</span>
 									</button>
 								</Table.Head>
-								<Table.Head class="w-12">{t().admin.actions}</Table.Head>
+							{/if}
+							{#if canWrite}
+								<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
+							{/if}
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#if loading}
+							<Table.Row>
+								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">…</Table.Cell>
 							</Table.Row>
-						</Table.Header>
-						<Table.Body>
+						{:else if items.length === 0}
+							<Table.Row>
+								<Table.Cell colspan={columnCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell>
+							</Table.Row>
+						{:else}
 							{#each items as p (p.id)}
 								<Table.Row>
 									<Table.Cell>
 										<span class="flex items-center gap-3">
 											{#if p.image?.url}
-												<button type="button" onclick={() => preview.open(p.image!.url, p.name)} aria-label={p.name} class="shrink-0 rounded-lg transition hover:opacity-90">
-													<img src={p.image.url} alt="" class="h-10 w-14 rounded-lg border object-cover" loading="lazy" />
+												<button type="button" onclick={() => preview.open(p.image!.url, p.name)} aria-label={p.name} class="shrink-0 rounded-md transition hover:opacity-90">
+													<img src={p.image.url} alt="" class="h-10 w-14 rounded-md border object-cover" loading="lazy" />
 												</button>
 											{:else}
-												<span class="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg border bg-band text-muted" aria-hidden="true">
+												<span class="flex h-10 w-14 shrink-0 items-center justify-center rounded-md border bg-band text-muted-foreground" aria-hidden="true">
 													<ImageIcon class="size-4" />
 												</span>
 											{/if}
 											<span class="min-w-0">
 												<a href={localize(`/products/${p.slug}`, locale.current)} target="_blank" rel="noreferrer" class="block max-w-[26rem] truncate font-medium transition hover:text-primary" title={p.name}>{p.name}</a>
-												<span class="block truncate font-mono text-xs text-muted">SKU: {p.sku ?? '—'}</span>
-												<span class="block truncate text-xs text-muted">{t().admin.categoryCol}: {cats.find((c) => c.id === p.categoryId)?.name ?? '—'}</span>
+												{#if show.sku}
+													<span class="block truncate font-mono text-xs text-muted-foreground">SKU: {p.sku ?? '—'}</span>
+												{/if}
+												{#if show.category}
+													<span class="block truncate text-xs text-muted-foreground">{t().admin.categoryCol}: {cats.find((c) => c.id === p.categoryId)?.name ?? '—'}</span>
+												{/if}
 											</span>
 										</span>
 									</Table.Cell>
-									<Table.Cell class="font-medium">{p.price.toLocaleString('id-ID')}</Table.Cell>
-									<Table.Cell>
-										<AdminStatusBadge
-											status={p.status === 'active' ? 'active' : 'draft'}
-											label={p.status === 'active' ? t().admin.active : t().admin.draft}
-										/>
-									</Table.Cell>
-									<Table.Cell class="whitespace-nowrap text-xs text-muted">{formatDateTime(p.updatedAt ?? p.createdAt ?? null)}</Table.Cell>
-									<Table.Cell>
+									{#if show.price}
+										<Table.Cell class="font-medium">{p.price.toLocaleString('id-ID')}</Table.Cell>
+									{/if}
+									{#if show.status}
+										<Table.Cell>
+											<AdminStatusBadge
+												status={p.status === 'active' ? 'active' : 'draft'}
+												label={p.status === 'active' ? t().admin.active : t().admin.draft}
+											/>
+										</Table.Cell>
+									{/if}
+									{#if show.updated}
+										<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(p.updatedAt ?? p.createdAt ?? null)}</Table.Cell>
+									{/if}
+								{#if canWrite}
+									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>
 												{#snippet child({ props })}
@@ -461,92 +542,52 @@
 													<Pencil class="size-4" />
 													{t().admin.editItem}
 												</DropdownMenu.Item>
-												<DropdownMenu.Item variant="destructive" onSelect={() => (confirming = p)}>
+												<DropdownMenu.Item
+													variant="destructive"
+													onSelect={() => {
+														errorMsg = '';
+														confirming = p;
+													}}
+												>
 													<Trash2 class="size-4" />
 													{t().admin.delete}
 												</DropdownMenu.Item>
 											</DropdownMenu.Content>
 										</DropdownMenu.Root>
 									</Table.Cell>
+								{/if}
 								</Table.Row>
 							{/each}
-						</Table.Body>
-					</Table.Root>
-				</AdminTableCard>
+						{/if}
+					</Table.Body>
+				</Table.Root>
 			</div>
+		</div>
 
-			<AdminRecordList items={items}>
-				{#snippet children(p)}
-					<Card.Root class="p-3">
-						<div class="flex gap-3">
-							{#if p.image?.url}
-								<button type="button" onclick={() => preview.open(p.image!.url, p.name)} aria-label={p.name} class="shrink-0 self-start rounded-lg transition hover:opacity-90">
-									<img src={p.image.url} alt="" class="h-16 w-20 rounded-lg border object-cover" loading="lazy" />
-								</button>
-							{:else}
-								<span class="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg border bg-band text-muted" aria-hidden="true">
-									<ImageIcon class="size-5" />
-								</span>
-							{/if}
-							<div class="min-w-0 flex-1">
-								<div class="flex items-start justify-between gap-2">
-									<a href={localize(`/products/${p.slug}`, locale.current)} target="_blank" rel="noreferrer" class="min-w-0 truncate font-medium hover:text-primary">{p.name}</a>
-									<DropdownMenu.Root>
-										<DropdownMenu.Trigger>
-											{#snippet child({ props })}
-												<Button {...props} variant="ghost" size="icon-sm" aria-label={t().admin.actions}>
-													<MoreHorizontal class="size-4" />
-												</Button>
-											{/snippet}
-										</DropdownMenu.Trigger>
-										<DropdownMenu.Content align="end">
-											<DropdownMenu.Item onSelect={() => goto(localize(`/admin/products/${p.slug}/edit`, locale.current))}>
-												<Pencil class="size-4" />
-												{t().admin.editItem}
-											</DropdownMenu.Item>
-											<DropdownMenu.Item variant="destructive" onSelect={() => (confirming = p)}>
-												<Trash2 class="size-4" />
-												{t().admin.delete}
-											</DropdownMenu.Item>
-										</DropdownMenu.Content>
-									</DropdownMenu.Root>
-								</div>
-								<p class="truncate font-mono text-xs text-muted">SKU: {p.sku ?? '—'}</p>
-								<p class="truncate text-xs text-muted">{t().admin.categoryCol}: {cats.find((c) => c.id === p.categoryId)?.name ?? '—'}</p>
-								<div class="mt-2 flex items-center justify-between gap-2">
-									<span class="font-medium">{p.price.toLocaleString('id-ID')}</span>
-									<AdminStatusBadge
-										status={p.status === 'active' ? 'active' : 'draft'}
-										label={p.status === 'active' ? t().admin.active : t().admin.draft}
-									/>
-								</div>
-								<p class="mt-1 text-xs text-muted">{formatDateTime(p.updatedAt ?? p.createdAt ?? null)}</p>
-							</div>
-						</div>
-					</Card.Root>
-				{/snippet}
-			</AdminRecordList>
-
-			<AdminPagination
-				total={total}
-				page={currentPage}
-				pageCount={pageCount}
-				pageSize={pageSize}
-				onPage={(p) => void setPage(p)}
-				onPageSize={(s) => void setPageSize(s)}
-			/>
-		{/if}
+		<AdminPagination
+			total={total}
+			page={currentPage}
+			pageCount={pageCount}
+			pageSize={pageSize}
+			onPage={(p) => void setPage(p)}
+			onPageSize={(s) => void setPageSize(s)}
+		/>
 	{/if}
 </div>
 
 <AdminConfirmDialog
 	open={confirming !== null}
 	title={t().admin.confirmDeleteProduct}
+	description={confirming ? confirming.name : ''}
 	confirmLabel={t().admin.yesDelete}
 	cancelLabel={t().admin.cancel}
 	busy={deleting}
+	error={errorMsg}
 	onOpenChange={(open) => {
-		if (!open) confirming = null;
+		if (!open) {
+			confirming = null;
+			errorMsg = '';
+		}
 	}}
 	onConfirm={() => confirming && void remove(confirming.slug)}
 />

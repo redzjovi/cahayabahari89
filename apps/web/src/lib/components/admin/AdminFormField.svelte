@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { Label } from '$lib/components/ui/label/index.js';
 
 	let {
 		label,
@@ -10,13 +9,13 @@
 	}: { label: string; required?: boolean; hint?: string; children: Snippet } = $props();
 </script>
 
-<div class="grid gap-2">
-	<Label>
+<label class="grid gap-2 text-sm font-medium">
+	<span>
 		{label}
 		{#if required}<span class="text-destructive" aria-hidden="true">*</span>{/if}
-	</Label>
+	</span>
 	{#if hint}
-		<p class="-mt-1 text-xs text-muted">{hint}</p>
+		<span class="-mt-1 text-xs font-normal text-muted">{hint}</span>
 	{/if}
 	{@render children()}
-</div>
+</label>

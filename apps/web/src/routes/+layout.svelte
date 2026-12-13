@@ -8,6 +8,8 @@
 	import { localize, parseLocalized } from '$lib/routes';
 	import { cartQty } from '$lib/cart.svelte';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
+	import { theme } from '$lib/theme.svelte';
 	import '../app.css';
 
 	let { children, data } = $props();
@@ -48,6 +50,10 @@
 		const parsed = parseLocalized(page.url.pathname);
 		const internal = parsed ? parsed.internal : page.url.pathname;
 		return internal === '/admin' || internal.startsWith('/admin/');
+	});
+
+	onMount(() => {
+		if (!isAdmin) theme.init();
 	});
 
 	const alternates = $derived.by(() => {

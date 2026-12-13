@@ -33,6 +33,18 @@ class ThemeStore {
 		if (isThemeName(saved)) this.apply(saved);
 	}
 
+	/** Restore the saved theme, or the default when none is stored. */
+	restore() {
+		if (!browser) return;
+		let saved: string | null = null;
+		try {
+			saved = localStorage.getItem(STORAGE_KEY);
+		} catch {
+			// private mode
+		}
+		this.apply(isThemeName(saved) ? saved : DEFAULT_THEME);
+	}
+
 	set(name: ThemeName) {
 		this.apply(name);
 		if (browser) {

@@ -15,6 +15,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, onDestroy } from 'svelte';
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 
 	type CatRow = { id: number; slug: string; name: string };
@@ -42,6 +43,7 @@
 	const busy = $derived(saving !== 'idle');
 
 	const canView = $derived(adminSession.can('products.write'));
+	const queryClient = useQueryClient();
 
 	async function load() {
 		loading = true;
@@ -102,7 +104,7 @@
 			name: fName,
 			description: fDesc || undefined,
 			price: Number(fPrice),
-			categoryId: fCat === '' ? null : Number(fCat),
+			categoryId: fCat === '' ? undefined : Number(fCat),
 			status: fStatus
 		};
 		if (fSku.trim() !== '') payload.sku = fSku.trim();
@@ -114,6 +116,8 @@
 				return;
 			}
 			const updated = ((await res.json()) as { data: { slug: string } }).data;
+			queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+			queryClient.invalidateQueries({ queryKey: ['products'] });
 			if (orderDirty && editImages.length > 1) {
 				saving = 'images';
 				const re = await adminSession.api('/api/admin/images/reorder', {
@@ -230,7 +234,7 @@
 
 <svelte:head><title>{t().admin.editItem}: {slug} — Admin</title></svelte:head>
 
-<div class="space-y-4 p-4 lg:p-6">
+<div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
 	<div>
 		<Button variant="ghost" size="sm" href={localize('/admin/products', locale.current)} class="-ms-2">
 			<ArrowLeft class="size-4" />

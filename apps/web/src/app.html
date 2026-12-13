@@ -12,9 +12,9 @@
 		/>
 		<script>
 			try {
-				var isAdmin = location.pathname.indexOf('/admin') !== -1;
+				var isAdmin = location.pathname.split('/').indexOf('admin') !== -1;
 				if (isAdmin) {
-					document.documentElement.dataset.theme = 'aqua-fresh';
+					document.documentElement.dataset.theme = 'admin';
 				} else {
 					var t = localStorage.getItem('cb89-theme');
 					if (

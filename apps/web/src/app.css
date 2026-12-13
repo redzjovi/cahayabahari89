@@ -152,18 +152,39 @@
 	--color-admin: var(--admin-bg);
 }
 
-/* Admin-only surfaces. Admin pins aqua-fresh on <html>. */
-[data-theme="aqua-fresh"] {
-	--admin-bg: #f4f9f8;
-	--sidebar: #f7fbfa;
+/* Admin-only surfaces. Admin pins this theme on <html>. Mirrors the
+   satnaing/shadcn-admin neutral palette so the admin reads like shadcn-admin. */
+[data-theme="admin"] {
+	--bg: oklch(1 0 0);
+	--surface: oklch(1 0 0);
+	--ink: oklch(0.129 0.042 264.695);
+	--muted: oklch(0.554 0.046 257.417);
+	--line: oklch(0.929 0.013 255.508);
+	--band: oklch(0.968 0.007 247.896);
+	--brand: oklch(0.208 0.042 265.755);
+	--brand-ink: oklch(0.984 0.003 247.858);
+	--accent: oklch(0.968 0.007 247.896);
+	--accent-ink: oklch(0.208 0.042 265.755);
+	--accent-soft: oklch(0.968 0.007 247.896);
+	--accent-strong: oklch(0.208 0.042 265.755);
+	--rcard: 0.625rem;
+	--scard: 0 0 0 rgba(0, 0, 0, 0);
+	--fdisplay: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--admin-bg: oklch(1 0 0);
+	--sidebar: var(--bg);
 	--sidebar-foreground: var(--ink);
 	--sidebar-primary: var(--brand);
 	--sidebar-primary-foreground: var(--brand-ink);
 	--sidebar-accent: var(--band);
 	--sidebar-accent-foreground: var(--ink);
 	--sidebar-border: var(--line);
-	--sidebar-ring: var(--brand);
-	--radius: 0.75rem;
+	--sidebar-ring: oklch(0.704 0.04 256.788);
+	--radius: 0.625rem;
+}
+
+[data-theme="admin"] body {
+	font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* Site-wide content measure (88rem = 1408px). Single source: change here, whole site follows. */

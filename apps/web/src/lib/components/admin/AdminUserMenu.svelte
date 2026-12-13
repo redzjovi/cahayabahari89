@@ -11,9 +11,15 @@
 	import { adminSession } from '$lib/admin-session.svelte';
 	import { goto } from '$app/navigation';
 
+	const sidebar = Sidebar.useSidebar();
 	const email = $derived(adminSession.user?.email ?? '');
-	const initials = $derived(email.slice(0, 2).toUpperCase() || 'CB');
-	const display = $derived(email.split('@')[0] || email);
+	const name = $derived(adminSession.user?.name ?? email.split('@')[0] ?? 'Admin');
+	const initials = $derived((name || email).slice(0, 2).toUpperCase() || 'CB');
+
+	function go(href: string) {
+		sidebar.setOpenMobile(false);
+		void goto(localize(href, locale.current));
+	}
 
 	async function logout() {
 		await adminSession.logout();
@@ -25,26 +31,49 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Sidebar.MenuButton size="lg" {...props} class="data-[state=open]:bg-sidebar-accent">
+					<Sidebar.MenuButton
+						size="lg"
+						{...props}
+						class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+					>
 						<Avatar.Root class="size-8 rounded-lg">
 							<Avatar.Fallback class="rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
 								{initials}
 							</Avatar.Fallback>
 						</Avatar.Root>
 						<span class="grid flex-1 text-left text-sm leading-tight">
-							<span class="truncate font-semibold">{display}</span>
+							<span class="truncate font-semibold">{name}</span>
 							<span class="truncate text-xs text-sidebar-foreground/70">{email}</span>
 						</span>
 						<ChevronsUpDown class="ms-auto size-4" />
 					</Sidebar.MenuButton>
 				{/snippet}
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content side="top" align="end" sideOffset={6} class="min-w-56">
-				<DropdownMenu.Item onSelect={() => goto(localize('/admin/profile', locale.current))}>
+			<DropdownMenu.Content
+				side={sidebar.isMobile ? 'bottom' : 'right'}
+				align="end"
+				sideOffset={4}
+				class="min-w-56"
+			>
+				<DropdownMenu.Label class="p-0 font-normal">
+					<div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+						<Avatar.Root class="size-8 rounded-lg">
+							<Avatar.Fallback class="rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+								{initials}
+							</Avatar.Fallback>
+						</Avatar.Root>
+						<div class="grid flex-1 text-left text-sm leading-tight">
+							<span class="truncate font-semibold">{name}</span>
+							<span class="truncate text-xs text-muted-foreground">{email}</span>
+						</div>
+					</div>
+				</DropdownMenu.Label>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item onSelect={() => go('/admin/profile')}>
 					<User class="size-4" />
 					{t().admin.profileTitle}
 				</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => goto(localize('/', locale.current))}>
+				<DropdownMenu.Item onSelect={() => go('/')}>
 					<ExternalLink class="size-4" />
 					{t().admin.backToSite}
 				</DropdownMenu.Item>

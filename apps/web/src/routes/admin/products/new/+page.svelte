@@ -14,6 +14,7 @@
 	import { slugify } from '$lib/slug';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 
 	type CatRow = { id: number; slug: string; name: string };
@@ -35,11 +36,12 @@
 	const busy = $derived(saving !== 'idle');
 
 	const canView = $derived(adminSession.can('products.write'));
+	const queryClient = useQueryClient();
 
 	onMount(async () => {
 		adminSession.init();
 		if (adminSession.user) { /* layout already cached */ } else if (!(await adminSession.refresh())) return;
-		if (!canView) return;
+		if (!canView) { ready = true; return; }
 		try {
 			const res = await adminSession.api('/api/categories');
 			if (res.ok) cats = ((await res.json()) as { data: CatRow[] }).data;
@@ -71,7 +73,7 @@
 			name: fName,
 			description: fDesc || undefined,
 			price: Number(fPrice),
-			categoryId: fCat === '' ? null : Number(fCat),
+			categoryId: fCat === '' ? undefined : Number(fCat),
 			status: fStatus
 		};
 		if (fSku.trim() !== '') payload.sku = fSku.trim();
@@ -83,6 +85,8 @@
 				return;
 			}
 			const created = ((await res.json()) as { data: { slug: string } }).data;
+			queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+			queryClient.invalidateQueries({ queryKey: ['products'] });
 			if (pending.length) {
 				saving = 'images';
 				const form = new FormData();
@@ -141,7 +145,7 @@
 
 <svelte:head><title>{t().admin.newProduct} — Admin</title></svelte:head>
 
-<div class="space-y-4 p-4 lg:p-6">
+<div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
 	<div>
 		<Button variant="ghost" size="sm" href={localize('/admin/products', locale.current)} class="-ms-2">
 			<ArrowLeft class="size-4" />

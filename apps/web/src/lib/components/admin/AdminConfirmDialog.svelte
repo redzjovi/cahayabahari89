@@ -8,6 +8,7 @@
 		confirmLabel,
 		cancelLabel,
 		busy = false,
+		error = '',
 		onConfirm,
 		onOpenChange
 	}: {
@@ -17,6 +18,7 @@
 		confirmLabel: string;
 		cancelLabel: string;
 		busy?: boolean;
+		error?: string;
 		onConfirm: () => void;
 		onOpenChange: (open: boolean) => void;
 	} = $props();
@@ -36,6 +38,11 @@
 				<AlertDialog.Description>{description}</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>
+		{#if error}
+			<div class="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+				{error}
+			</div>
+		{/if}
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel disabled={busy}>{cancelLabel}</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" disabled={busy} onclick={onConfirm}>

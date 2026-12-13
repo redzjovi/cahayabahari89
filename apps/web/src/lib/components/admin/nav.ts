@@ -35,7 +35,7 @@ export function adminNavGroups(): AdminNavGroup[] {
 			title: () => t().admin.groupStore,
 			icon: Package,
 			items: [
-				{ href: '/admin/products', label: () => t().admin.productsTitle, icon: Package, show: adminSession.can('products.write') },
+				{ href: '/admin/products', label: () => t().admin.productsTitle, icon: Package, show: adminSession.can('products.read') },
 				{ href: '/admin/featured', label: () => t().admin.featuredTitle, icon: Star, show: adminSession.can('products.write') },
 				{ href: '/admin/categories', label: () => t().admin.categoriesTitle, icon: Tags, show: adminSession.can('categories.write') },
 				{ href: '/admin/reviews', label: () => t().admin.reviewsTitle, icon: MessageSquare, show: adminSession.can('reviews.read') }
