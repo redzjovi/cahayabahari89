@@ -21,7 +21,7 @@
 			</Breadcrumb.Item>
 			<Breadcrumb.Separator class="hidden md:inline-flex" />
 			{#if crumb.leaf}
-				<Breadcrumb.Item class="hidden md:inline-flex">
+				<Breadcrumb.Item>
 					<Breadcrumb.Link href={localize(active, locale.current)}>{crumb.item}</Breadcrumb.Link>
 				</Breadcrumb.Item>
 				<Breadcrumb.Separator />
