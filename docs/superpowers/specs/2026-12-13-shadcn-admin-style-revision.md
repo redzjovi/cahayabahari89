@@ -55,6 +55,23 @@ The faceted filter is a Popover + Command: selected labels as badges on desktop,
 a count on phones, a searchable option list, and a **Clear filters** item. Menus
 keep drag reorder alongside the checkbox column.
 
+## Table/form refinements
+
+- Numeric and price columns are right-aligned (products price, category product
+  counts, role user counts, review ratings).
+- Single-select filters (products/categories/users status, menus location,
+  reviews visibility) render a plain option list with Clear filters — no search
+  input and no checkbox squares. Multi-select filters keep the searchable
+  Command list.
+- Every list page has the View/Columns dropdown with per-page column visibility
+  (`AdminViewOptions`); table colspans follow the visible columns.
+- Users new/edit role checkboxes and roles new/edit permission checkboxes are a
+  single vertical list.
+- New/edit forms are left-aligned (no `mx-auto`) and the old 196px footer indent
+  is gone.
+- The shadcn `Breadcrumb` component remains in the shell header; the custom
+  “← list” back links were removed from forms so there is one breadcrumb.
+
 ## Verification
 
 - `pnpm --filter web check` → 0 errors, 0 warnings; `pnpm --filter web build` → success.
