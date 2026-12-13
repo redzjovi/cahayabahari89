@@ -33,6 +33,28 @@ The user asked the admin to look like [satnaing/shadcn-admin](https://github.com
 - Bulk delete: checkbox column (write users only), select-all-current-page with indeterminate state, “N selected” bar, confirmation dialog, sequential deletes, partial-failure retry.
 - Products list is full width (`px-4 py-6 lg:px-8`), no `max-w-7xl`.
 
+## All-pages rollout
+
+Every admin list page now uses the same shadcn-admin pattern: `AdminTableToolbar`
+(search inputs, faceted filters, Reset + X), the bordered table, the numbered
+pagination, and the fixed bottom-center `AdminBulkActions` bar. Forms use the
+stacked `Field` / `AdminFormCard` treatment and neutral cards. The legacy
+`AdminFilters` component and the single-select/multi-select dropdown variants
+were removed.
+
+Bulk actions by page:
+
+- Products, categories, permissions, roles, menus — Delete selected (sequential
+  single deletes; partial failures stay selected and are listed).
+- Users — Suspend / Reactivate selected (PATCH status).
+- Reviews — Approve / Hide / Delete selected through `/api/admin/reviews/bulk`.
+- Leads — Export selected to CSV (no delete endpoint).
+- Featured and Content have no row tables, so no bulk bar.
+
+The faceted filter is a Popover + Command: selected labels as badges on desktop,
+a count on phones, a searchable option list, and a **Clear filters** item. Menus
+keep drag reorder alongside the checkbox column.
+
 ## Verification
 
 - `pnpm --filter web check` → 0 errors, 0 warnings; `pnpm --filter web build` → success.
