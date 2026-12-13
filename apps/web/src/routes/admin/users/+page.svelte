@@ -324,6 +324,16 @@
 			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
 			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-40" />
 			<AdminFacetedFilter
+				title={t().admin.editRoles}
+				values={fRole ? [fRole] : []}
+				multiple={false}
+				options={roleOptions}
+				onChange={(values) => {
+					fRole = values[0] ?? '';
+					void applyFilters();
+				}}
+			/>
+			<AdminFacetedFilter
 				title={t().admin.status}
 				values={fStatus === 'all' ? [] : [fStatus]}
 				multiple={false}
@@ -333,16 +343,6 @@
 				]}
 				onChange={(values) => {
 					fStatus = (values[0] as 'active' | 'suspended') ?? 'all';
-					void applyFilters();
-				}}
-			/>
-			<AdminFacetedFilter
-				title={t().admin.editRoles}
-				values={fRole ? [fRole] : []}
-				multiple={false}
-				options={roleOptions}
-				onChange={(values) => {
-					fRole = values[0] ?? '';
 					void applyFilters();
 				}}
 			/>

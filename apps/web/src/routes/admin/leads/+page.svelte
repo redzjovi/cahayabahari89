@@ -155,10 +155,6 @@
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
 		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
-			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-36" />
-			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
-			<Input bind:value={fCompany} oninput={onFilterInput} placeholder={t().admin.companyCol} class="h-8 w-full sm:w-36" />
-			<Input bind:value={fMessage} oninput={onFilterInput} placeholder={t().admin.messageCol} class="h-8 w-full sm:w-44" />
 			<div class="w-full sm:w-56">
 				<DateRangePicker
 					{from}
@@ -171,6 +167,10 @@
 					}}
 				/>
 			</div>
+			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
+			<Input bind:value={fCompany} oninput={onFilterInput} placeholder={t().admin.companyCol} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fMessage} oninput={onFilterInput} placeholder={t().admin.messageCol} class="h-8 w-full sm:w-44" />
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
