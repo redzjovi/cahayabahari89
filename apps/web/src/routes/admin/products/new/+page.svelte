@@ -10,7 +10,6 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { slugify } from '$lib/slug';
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
@@ -145,13 +144,7 @@
 
 <svelte:head><title>{t().admin.newProduct} — Admin</title></svelte:head>
 
-<div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
-	<div>
-		<Button variant="ghost" size="sm" href={localize('/admin/products', locale.current)} class="-ms-2">
-			<ArrowLeft class="size-4" />
-			{t().admin.productsTitle}
-		</Button>
-	</div>
+<div class="w-full max-w-3xl space-y-4 px-4 py-6 lg:px-8">
 	<AdminPageHeader title={t().admin.newProduct} />
 
 	{#if !canView && ready}

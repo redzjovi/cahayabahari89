@@ -10,6 +10,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
@@ -56,6 +57,10 @@
 	let authed = $state(false);
 	let selected = $state<number[]>([]);
 	let bulkUpdating = $state(false);
+	let show = $state({ email: true, name: true, roles: true, status: true, created: true });
+	const showCount = $derived([show.email, show.name, show.roles, show.status, show.created].filter(Boolean).length);
+	const colCount = $derived(2 + showCount);
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 
 	const canView = $derived(adminSession.can('users.manage'));
 	const queryClient = useQueryClient();
@@ -294,6 +299,19 @@
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'email', label: t().admin.email },
+						{ key: 'name', label: t().admin.name },
+						{ key: 'roles', label: t().admin.editRoles },
+						{ key: 'status', label: t().admin.status },
+						{ key: 'created', label: t().admin.createdAt }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -304,63 +322,77 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							<Table.Head aria-sort={ariaSort('email')}>
-								<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
-									{t().admin.email}
-									<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('name')}>
-								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
-									{t().admin.name}
-									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head>{t().admin.editRoles}</Table.Head>
-							<Table.Head aria-sort={ariaSort('status')}>
-								<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.status)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
-									{t().admin.status}
-									<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('created')}>
-								<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
-									{t().admin.createdAt}
-									<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
-								</button>
-							</Table.Head>
+							{#if show.email}
+								<Table.Head aria-sort={ariaSort('email')}>
+									<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
+										{t().admin.email}
+										<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.name}
+								<Table.Head aria-sort={ariaSort('name')}>
+									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+										{t().admin.name}
+										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.roles}<Table.Head>{t().admin.editRoles}</Table.Head>{/if}
+							{#if show.status}
+								<Table.Head aria-sort={ariaSort('status')}>
+									<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.status)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
+										{t().admin.status}
+										<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.created}
+								<Table.Head aria-sort={ariaSort('created')}>
+									<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
+										{t().admin.createdAt}
+										<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as u (u.id)}
 								<Table.Row>
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(u.id)} onCheckedChange={(checked) => toggleOne(u.id, checked === true)} aria-label={u.email} />
 									</Table.Cell>
-									<Table.Cell class="font-medium">{u.email}</Table.Cell>
-									<Table.Cell>{u.name}</Table.Cell>
-									<Table.Cell>
-										<div class="flex flex-wrap gap-1">
-											{#each u.roles as role (role)}
-												<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{role}</span>
-											{:else}
-												<span class="text-xs text-muted-foreground">—</span>
-											{/each}
-										</div>
-									</Table.Cell>
-									<Table.Cell>
-										<AdminStatusBadge
-											status={u.status}
-											label={u.status === 'active' ? t().admin.active : t().admin.suspended}
-										/>
-									</Table.Cell>
-									<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(u.createdAt ?? null)}</Table.Cell>
+									{#if show.email}<Table.Cell class="font-medium">{u.email}</Table.Cell>{/if}
+									{#if show.name}<Table.Cell>{u.name}</Table.Cell>{/if}
+									{#if show.roles}
+										<Table.Cell>
+											<div class="flex flex-wrap gap-1">
+												{#each u.roles as role (role)}
+													<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{role}</span>
+												{:else}
+													<span class="text-xs text-muted-foreground">—</span>
+												{/each}
+											</div>
+										</Table.Cell>
+									{/if}
+									{#if show.status}
+										<Table.Cell>
+											<AdminStatusBadge
+												status={u.status}
+												label={u.status === 'active' ? t().admin.active : t().admin.suspended}
+											/>
+										</Table.Cell>
+									{/if}
+									{#if show.created}
+										<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(u.createdAt ?? null)}</Table.Cell>
+									{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

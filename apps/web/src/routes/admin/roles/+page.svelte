@@ -9,6 +9,7 @@
 	import { fetchJson } from '$lib/queries/fetcher';
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
@@ -31,6 +32,9 @@
 	let bulkError = $state('');
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
+	let show = $state({ slug: true, name: true, users: true, permissions: true });
+	const colCount = $derived(2 + [show.slug, show.name, show.users, show.permissions].filter(Boolean).length);
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	let authed = $state(false);
 	let errorMsg = $state('');
 	const canView = $derived(adminSession.can('roles.manage'));
@@ -84,6 +88,19 @@
 	{#if !canView}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
+		<div class="flex justify-end">
+			<AdminViewOptions
+				columns={[
+					{ key: 'slug', label: t().admin.roleSlug },
+					{ key: 'name', label: t().admin.roleName },
+					{ key: 'users', label: t().admin.users },
+					{ key: 'permissions', label: t().admin.permissionsTitle }
+				]}
+				show={show}
+				onToggle={(key) => toggleColumn(key as keyof typeof show)}
+			/>
+		</div>
+
 		<div class="overflow-hidden rounded-md border">
 			<div class="overflow-x-auto">
 				<Table.Root class="min-w-[760px]">
@@ -92,37 +109,39 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							<Table.Head>{t().admin.roleSlug}</Table.Head>
-							<Table.Head>{t().admin.roleName}</Table.Head>
-							<Table.Head>{t().admin.users}</Table.Head>
-							<Table.Head>{t().admin.permissionsTitle}</Table.Head>
+							{#if show.slug}<Table.Head>{t().admin.roleSlug}</Table.Head>{/if}
+							{#if show.name}<Table.Head>{t().admin.roleName}</Table.Head>{/if}
+							{#if show.users}<Table.Head class="text-right">{t().admin.users}</Table.Head>{/if}
+							{#if show.permissions}<Table.Head>{t().admin.permissionsTitle}</Table.Head>{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as r (r.id)}
 								<Table.Row>
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(r.id)} onCheckedChange={(checked) => toggleOne(r.id, checked === true)} aria-label={r.name} />
 									</Table.Cell>
-									<Table.Cell class="font-mono text-xs font-medium">{r.slug}</Table.Cell>
-									<Table.Cell>{r.name}</Table.Cell>
-									<Table.Cell class="text-muted-foreground">{r.users}</Table.Cell>
-									<Table.Cell>
-										<div class="flex max-w-[26rem] flex-wrap gap-1">
-											{#each r.permissions.slice(0, 4) as permission (permission)}
-												<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{permission}</span>
-											{/each}
-											{#if r.permissions.length > 4}
-												<span class="px-1 text-xs text-muted-foreground">+{r.permissions.length - 4}</span>
-											{/if}
-										</div>
-									</Table.Cell>
+									{#if show.slug}<Table.Cell class="font-mono text-xs font-medium">{r.slug}</Table.Cell>{/if}
+									{#if show.name}<Table.Cell>{r.name}</Table.Cell>{/if}
+									{#if show.users}<Table.Cell class="text-right text-muted-foreground">{r.users}</Table.Cell>{/if}
+									{#if show.permissions}
+										<Table.Cell>
+											<div class="flex max-w-[26rem] flex-wrap gap-1">
+												{#each r.permissions.slice(0, 4) as permission (permission)}
+													<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{permission}</span>
+												{/each}
+												{#if r.permissions.length > 4}
+													<span class="px-1 text-xs text-muted-foreground">+{r.permissions.length - 4}</span>
+												{/if}
+											</div>
+										</Table.Cell>
+									{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

@@ -73,8 +73,7 @@
 
 <svelte:head><title>{t().admin.editItem}: {slug} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
-	<a href={localize('/admin/roles', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.roles}</a>
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editItem}: <span class="font-mono text-2xl">{slug}</span></h1>
 
 	{#if !canView}
@@ -88,13 +87,13 @@
 		<form onsubmit={save} class="mt-6 grid gap-4 rounded-xl border bg-card p-6">
 			<Field label={t().admin.roleName} required><input bind:value={rName} required minlength="2" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
 			<Field label={t().admin.permissionsTitle}>
-				<span class="flex flex-wrap gap-3">
+				<span class="grid gap-2">
 					{#each perms as p}
 						<label class="flex cursor-pointer items-center gap-1.5 text-sm font-normal"><input type="checkbox" checked={ePerms.includes(p.slug)} onchange={(e) => (ePerms = e.currentTarget.checked ? [...ePerms, p.slug] : ePerms.filter((x) => x !== p.slug))} class="accent-[var(--brand)]" />{p.slug}</label>
 					{/each}
 				</span>
 			</Field>
-			<div class="flex gap-2 sm:pl-[196px]">
+			<div class="flex gap-2">
 				<button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{t().admin.save}</button>
 				<a href={localize('/admin/roles', locale.current)} class="rounded-lg border px-4 py-2 text-sm font-medium">{t().admin.cancel}</a>
 			</div>

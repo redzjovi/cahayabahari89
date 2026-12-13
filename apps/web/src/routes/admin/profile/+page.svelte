@@ -97,7 +97,7 @@
 
 <svelte:head><title>{t().admin.profileTitle} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="text-2xl font-bold tracking-tight">{t().admin.profileTitle}</h1>
 
 	{#if loading}
@@ -110,7 +110,7 @@
 			<Field label={t().admin.name} required><input bind:value={fName} required minlength="2" maxlength="100" autocomplete="name" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
 			<Field label={t().admin.email}><input value={adminSession.user?.email ?? ''} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted-foreground" /></Field>
 			<Field label={t().admin.editRoles}><input value={(adminSession.user?.roles ?? []).join(', ') || '—'} disabled class="w-full rounded-lg border bg-band px-4 py-2.5 font-normal text-muted-foreground" /></Field>
-			<div class="flex gap-2 sm:pl-[196px]">
+			<div class="flex gap-2">
 				<button type="submit" disabled={profileBusy} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
 			</div>
 		</form>
@@ -145,7 +145,7 @@
 			</Field>
 			<Field label={t().admin.newPassword} required><input type={showPw ? 'text' : 'password'} bind:value={next} required minlength="8" maxlength="200" autocomplete="new-password" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
 			<Field label={t().admin.confirmPassword} required><input type={showPw ? 'text' : 'password'} bind:value={confirm} required minlength="8" maxlength="200" autocomplete="new-password" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<div class="flex gap-2 sm:pl-[196px]">
+			<div class="flex gap-2">
 				<button type="submit" disabled={pwBusy} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:brightness-110 disabled:opacity-50">{t().admin.save}</button>
 			</div>
 		</form>

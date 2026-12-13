@@ -336,7 +336,6 @@
 <svelte:head><title>{t().admin.bulkTitle} — Admin</title></svelte:head>
 
 <section class="w-full space-y-4 px-4 py-6 lg:px-8">
-	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.reviewsTitle}</a>
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.bulkTitle}</h1>
 	<p class="mt-1 text-sm text-muted-foreground">{t().admin.bulkSub}</p>
 

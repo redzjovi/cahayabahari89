@@ -76,8 +76,7 @@
 
 <svelte:head><title>{t().admin.editMenu} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
-	<a href={localize('/admin/menus', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.menusTitle}</a>
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editMenu}</h1>
 
 	{#if !canView && ready}
@@ -104,7 +103,7 @@
 						{t().admin.visibleCol}
 					</label>
 				</Field>
-				<div class="flex gap-2 sm:pl-[196px]">
+				<div class="flex gap-2">
 					<button type="submit" disabled={saving} class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
 						{saving ? t().admin.saving : t().admin.save}
 					</button>

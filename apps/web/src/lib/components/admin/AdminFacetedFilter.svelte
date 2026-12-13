@@ -65,35 +65,69 @@
 		{/snippet}
 	</Popover.Trigger>
 	<Popover.Content class="w-52 p-0" align="start">
-		<Command.Root>
-			<Command.Input placeholder={title} />
-			<Command.List>
-				<Command.Empty>{t().admin.noResults}</Command.Empty>
-				<Command.Group>
-					{#each options as option (option.value)}
-						<Command.Item onSelect={() => toggle(option.value)}>
-							<div
-								class="flex size-4 items-center justify-center rounded-sm border border-primary {values.includes(
-									option.value
-								)
-									? 'bg-primary text-primary-foreground'
-									: 'opacity-50 [&_svg]:invisible'}"
-							>
-								<Check class="size-3.5 text-background" />
-							</div>
-							<span>{option.label}</span>
-						</Command.Item>
-					{/each}
-				</Command.Group>
-				{#if values.length > 0}
-					<Command.Separator />
+		{#if multiple}
+			<Command.Root>
+				<Command.Input placeholder={title} />
+				<Command.List>
+					<Command.Empty>{t().admin.noResults}</Command.Empty>
 					<Command.Group>
-						<Command.Item onSelect={() => onChange([])} class="justify-center text-center">
-							{t().admin.clearFilters}
-						</Command.Item>
+						{#each options as option (option.value)}
+							<Command.Item onSelect={() => toggle(option.value)}>
+								<div
+									class="flex size-4 items-center justify-center rounded-sm border border-primary {values.includes(
+										option.value
+									)
+										? 'bg-primary text-primary-foreground'
+										: 'opacity-50 [&_svg]:invisible'}"
+								>
+									<Check class="size-3.5 text-background" />
+								</div>
+								<span>{option.label}</span>
+							</Command.Item>
+						{/each}
 					</Command.Group>
+					{#if values.length > 0}
+						<Command.Separator />
+						<Command.Group>
+							<Command.Item onSelect={() => onChange([])} class="justify-center text-center">
+								{t().admin.clearFilters}
+							</Command.Item>
+						</Command.Group>
+					{/if}
+				</Command.List>
+			</Command.Root>
+		{:else}
+			<div class="p-1">
+				{#each options as option (option.value)}
+					<button
+						type="button"
+						class="flex w-full items-center rounded-sm px-2 py-1.5 text-left text-sm transition hover:bg-band {values.includes(
+							option.value
+						)
+							? 'bg-band font-medium'
+							: ''}"
+						onclick={() => {
+							onChange([option.value]);
+							open = false;
+						}}
+					>
+						{option.label}
+					</button>
+				{/each}
+				{#if values.length > 0}
+					<Separator class="my-1" />
+					<button
+						type="button"
+						class="flex w-full items-center justify-center rounded-sm px-2 py-1.5 text-sm text-muted-foreground transition hover:bg-band hover:text-foreground"
+						onclick={() => {
+							onChange([]);
+							open = false;
+						}}
+					>
+						{t().admin.clearFilters}
+					</button>
 				{/if}
-			</Command.List>
-		</Command.Root>
+			</div>
+		{/if}
 	</Popover.Content>
 </Popover.Root>

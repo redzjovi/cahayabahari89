@@ -14,6 +14,7 @@
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
 	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
@@ -29,8 +30,6 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ImageIcon from '@lucide/svelte/icons/image';
-	import Settings2 from '@lucide/svelte/icons/settings-2';
-	import Check from '@lucide/svelte/icons/check';
 	import { toast } from 'svelte-sonner';
 
 	type ProductRow = {
@@ -425,38 +424,17 @@
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
 			{#snippet actions()}
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button {...props} variant="outline" size="sm" class="h-8 gap-2">
-								<Settings2 class="size-4" />
-								{t().admin.view}
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end" class="w-40">
-						<DropdownMenu.Item onSelect={() => toggleColumn('sku')} class="gap-2">
-							<span class="flex size-4 items-center justify-center">{#if show.sku}<Check class="size-4" />{/if}</span>
-							{t().admin.sku}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => toggleColumn('category')} class="gap-2">
-							<span class="flex size-4 items-center justify-center">{#if show.category}<Check class="size-4" />{/if}</span>
-							{t().admin.categoryCol}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => toggleColumn('price')} class="gap-2">
-							<span class="flex size-4 items-center justify-center">{#if show.price}<Check class="size-4" />{/if}</span>
-							{t().admin.price}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => toggleColumn('status')} class="gap-2">
-							<span class="flex size-4 items-center justify-center">{#if show.status}<Check class="size-4" />{/if}</span>
-							{t().admin.statusCol}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => toggleColumn('updated')} class="gap-2">
-							<span class="flex size-4 items-center justify-center">{#if show.updated}<Check class="size-4" />{/if}</span>
-							{t().admin.updatedCol}
-						</DropdownMenu.Item>
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+				<AdminViewOptions
+					columns={[
+						{ key: 'sku', label: t().admin.sku },
+						{ key: 'category', label: t().admin.categoryCol },
+						{ key: 'price', label: t().admin.price },
+						{ key: 'status', label: t().admin.statusCol },
+						{ key: 'updated', label: t().admin.updatedCol }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
 			{/snippet}
 		</AdminTableToolbar>
 
@@ -487,7 +465,7 @@
 								</button>
 							</Table.Head>
 							{#if show.price}
-								<Table.Head aria-sort={ariaSort('price')}>
+								<Table.Head class="text-right" aria-sort={ariaSort('price')}>
 									<button
 										type="button"
 										onclick={() => toggleSort('price')}
@@ -574,7 +552,7 @@
 										</span>
 									</Table.Cell>
 									{#if show.price}
-										<Table.Cell class="font-medium">{p.price.toLocaleString('id-ID')}</Table.Cell>
+										<Table.Cell class="text-right font-medium">{p.price.toLocaleString('id-ID')}</Table.Cell>
 									{/if}
 									{#if show.status}
 										<Table.Cell>

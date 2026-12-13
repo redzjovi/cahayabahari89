@@ -53,8 +53,7 @@
 
 <svelte:head><title>{t().admin.newCategory} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
-	<a href={localize('/admin/categories', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.categoriesTitle}</a>
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.newCategory}</h1>
 
 	{#if !canView && ready}
@@ -70,7 +69,7 @@
 					<option value="draft">{t().admin.draft}</option>
 				</select>
 			</Field>
-			<div class="flex gap-2 sm:pl-[196px]">
+			<div class="flex gap-2">
 				<button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{t().admin.create}</button>
 				<a href={localize('/admin/categories', locale.current)} class="rounded-lg border px-4 py-2 text-sm font-medium">{t().admin.cancel}</a>
 			</div>

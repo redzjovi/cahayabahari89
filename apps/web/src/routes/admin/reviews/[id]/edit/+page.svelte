@@ -29,8 +29,7 @@
 
 <svelte:head><title>{t().admin.editReview} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
-	<a href={localize('/admin/reviews', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.reviewsTitle}</a>
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editReview}</h1>
 	{#if loading}
 		<p class="mt-6 text-muted-foreground">…</p>

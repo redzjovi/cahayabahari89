@@ -7,6 +7,7 @@
 	import { PAGE_SIZES, readIntParam, readStringParam, buildSearch, gotoSamePage } from '$lib/admin-pagination';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
@@ -37,6 +38,10 @@
 	let bulkDeleting = $state(false);
 	let bulkError = $state('');
 	let fLoc = $state('all');
+	let show = $state({ order: true, location: true, label: true, link: true, visible: true });
+	const showCount = $derived([show.order, show.location, show.label, show.link, show.visible].filter(Boolean).length);
+	const colCount = $derived(2 + showCount);
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	let reordering = $state(false);
 	let dragIndex: number | null = $state(null);
 	let dropIndex: number | null = $state(null);
@@ -320,6 +325,19 @@
 			{#if reordering}
 				<span class="text-xs text-muted-foreground">…</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'order', label: t().admin.orderCol },
+						{ key: 'location', label: t().admin.locationCol },
+						{ key: 'label', label: t().admin.labelId },
+						{ key: 'link', label: t().admin.linkHref },
+						{ key: 'visible', label: t().admin.visibleCol }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -330,19 +348,19 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							<Table.Head>{t().admin.orderCol}</Table.Head>
-							<Table.Head>{t().admin.locationCol}</Table.Head>
-							<Table.Head>{t().admin.labelId} / {t().admin.labelEn}</Table.Head>
-							<Table.Head>{t().admin.linkHref}</Table.Head>
-							<Table.Head>{t().admin.visibleCol}</Table.Head>
+							{#if show.order}<Table.Head class="text-right">{t().admin.orderCol}</Table.Head>{/if}
+							{#if show.location}<Table.Head>{t().admin.locationCol}</Table.Head>{/if}
+							{#if show.label}<Table.Head>{t().admin.labelId} / {t().admin.labelEn}</Table.Head>{/if}
+							{#if show.link}<Table.Head>{t().admin.linkHref}</Table.Head>{/if}
+							{#if show.visible}<Table.Head>{t().admin.visibleCol}</Table.Head>{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as m, i (m.id)}
 								<!-- svelte-ignore a11y_no_static_element_interactions: row drag is pointer-supplementary; keyboard reorder uses the ↑/↓ buttons inside -->
@@ -357,34 +375,42 @@
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(m.id)} onCheckedChange={(checked) => toggleOne(m.id, checked === true)} aria-label={m.labelEn || m.labelId} />
 									</Table.Cell>
-									<Table.Cell>
-										<span class="flex items-center gap-1">
-											{#if canDrag}
-												<span class="cursor-grab touch-none text-muted-foreground active:cursor-grabbing" title={t().admin.dragHandle} aria-hidden="true">⠿</span>
-											{/if}
-											<span class="flex flex-col">
-												<button type="button" onclick={() => moveRow(i, -1)} disabled={reordering} aria-label={t().admin.moveUp} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▲</button>
-												<button type="button" onclick={() => moveRow(i, 1)} disabled={reordering} aria-label={t().admin.moveDown} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▼</button>
+									{#if show.order}
+										<Table.Cell>
+											<span class="flex items-center gap-1">
+												{#if canDrag}
+													<span class="cursor-grab touch-none text-muted-foreground active:cursor-grabbing" title={t().admin.dragHandle} aria-hidden="true">⠿</span>
+												{/if}
+												<span class="flex flex-col">
+													<button type="button" onclick={() => moveRow(i, -1)} disabled={reordering} aria-label={t().admin.moveUp} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▲</button>
+													<button type="button" onclick={() => moveRow(i, 1)} disabled={reordering} aria-label={t().admin.moveDown} class="px-1 text-[10px] leading-tight transition hover:text-foreground disabled:opacity-30">▼</button>
+												</span>
+												<span class="font-mono text-xs text-muted-foreground">{m.sort}</span>
 											</span>
-											<span class="font-mono text-xs text-muted-foreground">{m.sort}</span>
-										</span>
-									</Table.Cell>
-									<Table.Cell>
-										<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{locLabel(m.location)}</span>
-									</Table.Cell>
-									<Table.Cell>
-										<span class="block font-medium">{m.labelId || '—'}</span>
-										<span class="block text-xs text-muted-foreground">{m.labelEn || '—'}</span>
-									</Table.Cell>
-									<Table.Cell class="max-w-[220px] truncate font-mono text-xs">{m.href}</Table.Cell>
-									<Table.Cell>
-										<button
-											type="button"
-											onclick={() => toggleVisible(m)}
-											aria-pressed={m.visible === 1}
-											class="rounded-full px-2.5 py-0.5 text-xs font-medium {m.visible === 1 ? 'bg-emerald-500/10 text-emerald-700' : 'bg-destructive/10 text-destructive'}"
-										>{m.visible === 1 ? t().admin.visibleCol : t().admin.hidden}</button>
-									</Table.Cell>
+										</Table.Cell>
+									{/if}
+									{#if show.location}
+										<Table.Cell>
+											<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{locLabel(m.location)}</span>
+										</Table.Cell>
+									{/if}
+									{#if show.label}
+										<Table.Cell>
+											<span class="block font-medium">{m.labelId || '—'}</span>
+											<span class="block text-xs text-muted-foreground">{m.labelEn || '—'}</span>
+										</Table.Cell>
+									{/if}
+									{#if show.link}<Table.Cell class="max-w-[220px] truncate font-mono text-xs">{m.href}</Table.Cell>{/if}
+									{#if show.visible}
+										<Table.Cell>
+											<button
+												type="button"
+												onclick={() => toggleVisible(m)}
+												aria-pressed={m.visible === 1}
+												class="rounded-full px-2.5 py-0.5 text-xs font-medium {m.visible === 1 ? 'bg-emerald-500/10 text-emerald-700' : 'bg-destructive/10 text-destructive'}"
+											>{m.visible === 1 ? t().admin.visibleCol : t().admin.hidden}</button>
+										</Table.Cell>
+									{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

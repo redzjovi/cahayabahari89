@@ -85,8 +85,7 @@
 
 <svelte:head><title>{t().admin.editItem}: {fEmail || `#${id}`} — Admin</title></svelte:head>
 
-<section class="mx-auto w-full max-w-3xl px-4 py-6 lg:px-8">
-	<a href={localize('/admin/users', locale.current)} class="text-sm font-semibold text-muted-foreground underline hover:text-foreground">&larr; {t().admin.users}</a>
+<section class="w-full max-w-3xl px-4 py-6 lg:px-8">
 	<h1 class="mt-3 text-2xl font-bold tracking-tight">{t().admin.editItem}: {fEmail || `#${id}`}</h1>
 
 	{#if !canView}
@@ -106,14 +105,14 @@
 				</select>
 			</Field>
 			<Field label={t().admin.editRoles}>
-				<span class="flex flex-wrap gap-3">
+				<span class="grid gap-2">
 					{#each roles as r}
 						<label class="flex cursor-pointer items-center gap-1.5 text-sm font-normal"><input type="checkbox" checked={fRoles.includes(r.slug)} onchange={(e) => (fRoles = e.currentTarget.checked ? [...fRoles, r.slug] : fRoles.filter((x) => x !== r.slug))} class="accent-[var(--brand)]" />{r.slug}</label>
 					{/each}
 				</span>
 			</Field>
 			<Field label={t().admin.resetPassword}><input type="password" bind:value={newPw} minlength="8" placeholder="—" class="w-full rounded-lg border px-4 py-2.5 font-normal" /></Field>
-			<div class="flex gap-2 sm:pl-[196px]">
+			<div class="flex gap-2">
 				<button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{t().admin.save}</button>
 				<a href={localize('/admin/users', locale.current)} class="rounded-lg border px-4 py-2 text-sm font-medium">{t().admin.cancel}</a>
 			</div>

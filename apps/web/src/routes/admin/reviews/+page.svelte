@@ -12,6 +12,7 @@
 	import DateRangePicker from '$lib/components/DateRangePicker.svelte';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
@@ -102,6 +103,12 @@
 	const pageSize = 20;
 	const canView = $derived(adminSession.can('reviews.read'));
 	const canWrite = $derived(adminSession.can('reviews.write'));
+	let show = $state({ product: true, source: true, author: true, rating: true, body: true, reviewed: true, status: true });
+	const showCount = $derived(
+		[show.product, show.source, show.author, show.rating, show.body, show.reviewed, show.status].filter(Boolean).length
+	);
+	const colCount = $derived(showCount + (canWrite ? 2 : 0));
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	const dateInvalid = $derived(!!from && !!to && from > to);
 	const activeFilterCount = $derived(
 		(productFilterId ? 1 : 0) +
@@ -595,6 +602,21 @@
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">…</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'product', label: t().admin.reviewProduct },
+						{ key: 'source', label: t().admin.reviewSource },
+						{ key: 'author', label: t().admin.reviewAuthor },
+						{ key: 'rating', label: t().admin.reviewRating },
+						{ key: 'body', label: t().admin.reviewBody },
+						{ key: 'reviewed', label: t().admin.reviewedAt },
+						{ key: 'status', label: t().admin.reviewStatus }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -607,46 +629,56 @@
 									<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 								</Table.Head>
 							{/if}
-							<Table.Head aria-sort={ariaSort('product')}>
-								<button type="button" onclick={() => toggleSort('product')} aria-label={sortLabel('product', t().admin.reviewProduct)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'product' ? 'text-foreground' : ''}">
-									{t().admin.reviewProduct}
-									<span class="text-[10px] {sortKey === 'product' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('product')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('source')}>
-								<button type="button" onclick={() => toggleSort('source')} aria-label={sortLabel('source', t().admin.reviewSource)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'source' ? 'text-foreground' : ''}">
-									{t().admin.reviewSource}
-									<span class="text-[10px] {sortKey === 'source' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('source')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head>{t().admin.reviewAuthor}</Table.Head>
-							<Table.Head aria-sort={ariaSort('rating')}>
-								<button type="button" onclick={() => toggleSort('rating')} aria-label={sortLabel('rating', t().admin.reviewRating)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'rating' ? 'text-foreground' : ''}">
-									{t().admin.reviewRating}
-									<span class="text-[10px] {sortKey === 'rating' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('rating')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head>{t().admin.reviewBody}</Table.Head>
-							<Table.Head aria-sort={ariaSort('reviewed')}>
-								<button type="button" onclick={() => toggleSort('reviewed')} aria-label={sortLabel('reviewed', t().admin.reviewedAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'reviewed' ? 'text-foreground' : ''}">
-									{t().admin.reviewedAt}
-									<span class="text-[10px] {sortKey === 'reviewed' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('reviewed')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('status')}>
-								<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.reviewStatus)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
-									{t().admin.reviewStatus}
-									<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
-								</button>
-							</Table.Head>
+							{#if show.product}
+								<Table.Head aria-sort={ariaSort('product')}>
+									<button type="button" onclick={() => toggleSort('product')} aria-label={sortLabel('product', t().admin.reviewProduct)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'product' ? 'text-foreground' : ''}">
+										{t().admin.reviewProduct}
+										<span class="text-[10px] {sortKey === 'product' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('product')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.source}
+								<Table.Head aria-sort={ariaSort('source')}>
+									<button type="button" onclick={() => toggleSort('source')} aria-label={sortLabel('source', t().admin.reviewSource)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'source' ? 'text-foreground' : ''}">
+										{t().admin.reviewSource}
+										<span class="text-[10px] {sortKey === 'source' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('source')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.author}<Table.Head>{t().admin.reviewAuthor}</Table.Head>{/if}
+							{#if show.rating}
+								<Table.Head class="text-right" aria-sort={ariaSort('rating')}>
+									<button type="button" onclick={() => toggleSort('rating')} aria-label={sortLabel('rating', t().admin.reviewRating)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'rating' ? 'text-foreground' : ''}">
+										{t().admin.reviewRating}
+										<span class="text-[10px] {sortKey === 'rating' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('rating')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.body}<Table.Head>{t().admin.reviewBody}</Table.Head>{/if}
+							{#if show.reviewed}
+								<Table.Head aria-sort={ariaSort('reviewed')}>
+									<button type="button" onclick={() => toggleSort('reviewed')} aria-label={sortLabel('reviewed', t().admin.reviewedAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'reviewed' ? 'text-foreground' : ''}">
+										{t().admin.reviewedAt}
+										<span class="text-[10px] {sortKey === 'reviewed' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('reviewed')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.status}
+								<Table.Head aria-sort={ariaSort('status')}>
+									<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.reviewStatus)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
+										{t().admin.reviewStatus}
+										<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							{#if canWrite}<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>{/if}
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={canWrite ? 9 : 8} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={canWrite ? 9 : 8} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as r (r.id)}
 								<Table.Row>
@@ -655,23 +687,29 @@
 											<Checkbox checked={selected.includes(r.id)} onCheckedChange={(checked) => toggleOne(r.id, checked === true)} aria-label={r.authorName} />
 										</Table.Cell>
 									{/if}
-									<Table.Cell>
-										<a href={localize(`/products/${r.productSlug}`, locale.current)} target="_blank" rel="noreferrer" class="font-medium hover:text-primary">{r.productName}</a>
-									</Table.Cell>
-									<Table.Cell class="whitespace-nowrap">
-										{#if r.sourceUrl && r.source !== 'manual'}
-											<a href={r.sourceUrl} target="_blank" rel="noreferrer" class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground hover:underline">{sourceLabel(r.source)}</a>
-										{:else}
-											<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{sourceLabel(r.source)}</span>
-										{/if}
-									</Table.Cell>
-									<Table.Cell class="font-medium">{r.authorName}</Table.Cell>
-									<Table.Cell class="whitespace-nowrap text-amber-500">{stars(r.rating)}</Table.Cell>
-									<Table.Cell class="max-w-xs text-muted-foreground">{excerpt(r.body)}</Table.Cell>
-									<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(r.reviewedAt ?? r.createdAt)}</Table.Cell>
-									<Table.Cell class="whitespace-nowrap">
-										<AdminStatusBadge status={r.status} label={r.status === 'approved' ? t().admin.approved : t().admin.draft} tone={r.status === 'approved' ? 'success' : 'warning'} />
-									</Table.Cell>
+									{#if show.product}
+										<Table.Cell>
+											<a href={localize(`/products/${r.productSlug}`, locale.current)} target="_blank" rel="noreferrer" class="font-medium hover:text-primary">{r.productName}</a>
+										</Table.Cell>
+									{/if}
+									{#if show.source}
+										<Table.Cell class="whitespace-nowrap">
+											{#if r.sourceUrl && r.source !== 'manual'}
+												<a href={r.sourceUrl} target="_blank" rel="noreferrer" class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground hover:underline">{sourceLabel(r.source)}</a>
+											{:else}
+												<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{sourceLabel(r.source)}</span>
+											{/if}
+										</Table.Cell>
+									{/if}
+									{#if show.author}<Table.Cell class="font-medium">{r.authorName}</Table.Cell>{/if}
+									{#if show.rating}<Table.Cell class="text-right whitespace-nowrap text-amber-500">{stars(r.rating)}</Table.Cell>{/if}
+									{#if show.body}<Table.Cell class="max-w-xs text-muted-foreground">{excerpt(r.body)}</Table.Cell>{/if}
+									{#if show.reviewed}<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(r.reviewedAt ?? r.createdAt)}</Table.Cell>{/if}
+									{#if show.status}
+										<Table.Cell class="whitespace-nowrap">
+											<AdminStatusBadge status={r.status} label={r.status === 'approved' ? t().admin.approved : t().admin.draft} tone={r.status === 'approved' ? 'success' : 'warning'} />
+										</Table.Cell>
+									{/if}
 									{#if canWrite}
 										<Table.Cell class="text-right">
 											<DropdownMenu.Root>

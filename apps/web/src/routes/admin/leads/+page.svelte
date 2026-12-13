@@ -10,6 +10,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminBulkActions from '$lib/components/admin/AdminBulkActions.svelte';
@@ -44,6 +45,10 @@
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 	let authed = $state(false);
+	let show = $state({ created: true, name: true, email: true, company: true, message: true });
+	const showCount = $derived([show.created, show.name, show.email, show.company, show.message].filter(Boolean).length);
+	const colCount = $derived(2 + showCount);
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	const canView = $derived(adminSession.can('leads.read'));
 	const queryClient = useQueryClient();
 	const params = $derived({ page: currentPage, limit: pageSize, sort: SORT_API[sortKey][sortDir], name: fNameDebounced, email: fEmailDebounced });
@@ -143,6 +148,19 @@
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'created', label: t().admin.createdAt },
+						{ key: 'name', label: t().admin.name },
+						{ key: 'email', label: t().admin.email },
+						{ key: 'company', label: t().admin.companyCol },
+						{ key: 'message', label: t().admin.messageCol }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -153,45 +171,51 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							<Table.Head aria-sort={ariaSort('created')}>
-								<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
-									{t().admin.createdAt}
-									<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('name')}>
-								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
-									{t().admin.name}
-									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('email')}>
-								<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
-									{t().admin.email}
-									<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head>{t().admin.companyCol}</Table.Head>
-							<Table.Head>{t().admin.messageCol}</Table.Head>
+							{#if show.created}
+								<Table.Head aria-sort={ariaSort('created')}>
+									<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
+										{t().admin.createdAt}
+										<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.name}
+								<Table.Head aria-sort={ariaSort('name')}>
+									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+										{t().admin.name}
+										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.email}
+								<Table.Head aria-sort={ariaSort('email')}>
+									<button type="button" onclick={() => toggleSort('email')} aria-label={sortLabel('email', t().admin.email)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'email' ? 'text-foreground' : ''}">
+										{t().admin.email}
+										<span class="text-[10px] {sortKey === 'email' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('email')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.company}<Table.Head>{t().admin.companyCol}</Table.Head>{/if}
+							{#if show.message}<Table.Head>{t().admin.messageCol}</Table.Head>{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={7} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as lead (lead.id)}
 								<Table.Row>
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(lead.id)} onCheckedChange={(checked) => toggleOne(lead.id, checked === true)} aria-label={lead.email} />
 									</Table.Cell>
-									<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(lead.createdAt)}</Table.Cell>
-									<Table.Cell class="font-medium">{lead.name}</Table.Cell>
-									<Table.Cell>{lead.email}</Table.Cell>
-									<Table.Cell>{lead.company ?? '—'}</Table.Cell>
-									<Table.Cell class="max-w-xs truncate text-muted-foreground">{excerpt(lead.message)}</Table.Cell>
+									{#if show.created}<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(lead.createdAt)}</Table.Cell>{/if}
+									{#if show.name}<Table.Cell class="font-medium">{lead.name}</Table.Cell>{/if}
+									{#if show.email}<Table.Cell>{lead.email}</Table.Cell>{/if}
+									{#if show.company}<Table.Cell>{lead.company ?? '—'}</Table.Cell>{/if}
+									{#if show.message}<Table.Cell class="max-w-xs truncate text-muted-foreground">{excerpt(lead.message)}</Table.Cell>{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

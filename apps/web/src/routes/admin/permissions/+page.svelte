@@ -10,6 +10,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminConfirmDialog from '$lib/components/admin/AdminConfirmDialog.svelte';
@@ -45,6 +46,7 @@
 	let fSlugDebounced = $state('');
 	let fNameDebounced = $state('');
 	let authed = $state(false);
+	let show = $state({ slug: true, name: true });
 	const canView = $derived(adminSession.can('roles.manage'));
 	function currentSortApi(){ const m=SORT_API[sortKey]; return sortDir==='asc'?m.asc:m.desc; }
 	function currentSearchHref(){ return buildSearch({ page: currentPage, limit: pageSize, sort: currentSortApi(), slug: fSlugDebounced, name: fNameDebounced }); }
@@ -59,6 +61,8 @@
 	const queryError=$derived(permsQuery.error? t().admin.loadFail:'');
 	const displayError=$derived(errorMsg||queryError);
 	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0));
+	const colCount = $derived(2 + [show.slug, show.name].filter(Boolean).length);
+	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	const allSelected = $derived(items.length > 0 && items.every((p) => selected.includes(p.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
 	$effect(() => { params; selected = []; });
@@ -105,6 +109,16 @@
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'slug', label: t().admin.permissionSlug },
+						{ key: 'name', label: t().admin.permissionName }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -115,34 +129,38 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							<Table.Head aria-sort={ariaSort('slug')}>
-								<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.permissionSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
-									{t().admin.permissionSlug}
-									<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('name')}>
-								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.permissionName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
-									{t().admin.permissionName}
-									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-								</button>
-							</Table.Head>
+							{#if show.slug}
+								<Table.Head aria-sort={ariaSort('slug')}>
+									<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.permissionSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
+										{t().admin.permissionSlug}
+										<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.name}
+								<Table.Head aria-sort={ariaSort('name')}>
+									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.permissionName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+										{t().admin.permissionName}
+										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={4} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={4} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as p (p.id)}
 								<Table.Row>
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(p.id)} onCheckedChange={(checked) => toggleOne(p.id, checked === true)} aria-label={p.name} />
 									</Table.Cell>
-									<Table.Cell class="font-mono text-xs font-medium">{p.slug}</Table.Cell>
-									<Table.Cell>{p.name}</Table.Cell>
+									{#if show.slug}<Table.Cell class="font-mono text-xs font-medium">{p.slug}</Table.Cell>{/if}
+									{#if show.name}<Table.Cell>{p.name}</Table.Cell>{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

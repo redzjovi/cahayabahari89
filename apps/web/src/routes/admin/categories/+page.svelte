@@ -10,6 +10,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
@@ -59,6 +60,7 @@
 	let currentPage = $state(1);
 	let pageSize = $state<10 | 25 | 50 | 100>(10);
 	let authed = $state(false);
+	let show = $state({ slug: true, name: true, products: true, status: true });
 
 	const canView = $derived(adminSession.can('categories.write'));
 
@@ -118,6 +120,11 @@
 	const queryError = $derived(categoriesQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
 	const activeFilterCount = $derived((fSlug.trim() ? 1 : 0) + (fName.trim() ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const showCount = $derived([show.slug, show.name, show.products, show.status].filter(Boolean).length);
+	const colCount = $derived(2 + showCount);
+	function toggleColumn(key: keyof typeof show) {
+		show = { ...show, [key]: !show[key] };
+	}
 	const allSelected = $derived(items.length > 0 && items.every((c) => selected.includes(c.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
 
@@ -342,6 +349,18 @@
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
+			{#snippet actions()}
+				<AdminViewOptions
+					columns={[
+						{ key: 'slug', label: t().admin.roleSlug },
+						{ key: 'name', label: t().admin.categoryName },
+						{ key: 'products', label: t().admin.usedBy },
+						{ key: 'status', label: t().admin.statusCol }
+					]}
+					show={show}
+					onToggle={(key) => toggleColumn(key as keyof typeof show)}
+				/>
+			{/snippet}
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
@@ -357,50 +376,60 @@
 									aria-label={t().admin.selectAll}
 								/>
 							</Table.Head>
-							<Table.Head aria-sort={ariaSort('slug')}>
-								<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.roleSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
-									{t().admin.roleSlug}
-									<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('name')}>
-								<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.categoryName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
-									{t().admin.categoryName}
-									<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('products')}>
-								<button type="button" onclick={() => toggleSort('products')} aria-label={sortLabel('products', t().admin.usedBy)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'products' ? 'text-foreground' : ''}">
-									{t().admin.usedBy}
-									<span class="text-[10px] {sortKey === 'products' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('products')}</span>
-								</button>
-							</Table.Head>
-							<Table.Head aria-sort={ariaSort('status')}>
-								<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.statusCol)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
-									{t().admin.statusCol}
-									<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
-								</button>
-							</Table.Head>
+							{#if show.slug}
+								<Table.Head aria-sort={ariaSort('slug')}>
+									<button type="button" onclick={() => toggleSort('slug')} aria-label={sortLabel('slug', t().admin.roleSlug)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'slug' ? 'text-foreground' : ''}">
+										{t().admin.roleSlug}
+										<span class="text-[10px] {sortKey === 'slug' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('slug')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.name}
+								<Table.Head aria-sort={ariaSort('name')}>
+									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.categoryName)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
+										{t().admin.categoryName}
+										<span class="text-[10px] {sortKey === 'name' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('name')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.products}
+								<Table.Head class="text-right" aria-sort={ariaSort('products')}>
+									<button type="button" onclick={() => toggleSort('products')} aria-label={sortLabel('products', t().admin.usedBy)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'products' ? 'text-foreground' : ''}">
+										{t().admin.usedBy}
+										<span class="text-[10px] {sortKey === 'products' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('products')}</span>
+									</button>
+								</Table.Head>
+							{/if}
+							{#if show.status}
+								<Table.Head aria-sort={ariaSort('status')}>
+									<button type="button" onclick={() => toggleSort('status')} aria-label={sortLabel('status', t().admin.statusCol)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'status' ? 'text-foreground' : ''}">
+										{t().admin.statusCol}
+										<span class="text-[10px] {sortKey === 'status' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('status')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#if loading}
-							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">…</Table.Cell></Table.Row>
 						{:else if items.length === 0}
-							<Table.Row><Table.Cell colspan={6} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
+							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as c (c.id)}
 								<Table.Row>
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(c.id)} onCheckedChange={(checked) => toggleOne(c.id, checked === true)} aria-label={c.name} />
 									</Table.Cell>
-									<Table.Cell class="font-mono text-xs font-medium">{c.slug}</Table.Cell>
-									<Table.Cell>{c.name}</Table.Cell>
-									<Table.Cell class="font-medium">{c.products}</Table.Cell>
-									<Table.Cell>
-										<AdminStatusBadge status={c.status} label={c.status === 'active' ? t().admin.active : t().admin.draft} />
-									</Table.Cell>
+									{#if show.slug}<Table.Cell class="font-mono text-xs font-medium">{c.slug}</Table.Cell>{/if}
+									{#if show.name}<Table.Cell>{c.name}</Table.Cell>{/if}
+									{#if show.products}<Table.Cell class="text-right font-medium">{c.products}</Table.Cell>{/if}
+									{#if show.status}
+										<Table.Cell>
+											<AdminStatusBadge status={c.status} label={c.status === 'active' ? t().admin.active : t().admin.draft} />
+										</Table.Cell>
+									{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>
