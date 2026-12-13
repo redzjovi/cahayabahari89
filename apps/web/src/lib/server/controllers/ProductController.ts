@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { and, desc, eq, like, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, sql } from 'drizzle-orm';
 import { createDb } from '../db';
 import { categories, productImages, productSlugRedirects, products } from '../db/schema';
 import type { Env } from '../http/middleware';
@@ -23,14 +23,16 @@ export async function list(c: Context<Env>) {
 	if (name) where.push(like(products.name, `%${name}%`));
 	if (sku) where.push(like(products.sku, `%${sku}%`));
 	if (cat) {
-		// resolve cat slug -> id (draft categories resolve to empty)
-		const catRow = await db
+		// Accept one slug or a comma-separated list; draft categories are ignored.
+		const slugs = cat.split(',').map((slug) => slug.trim()).filter(Boolean);
+		const catRows = await db
 			.select({ id: categories.id, status: categories.status })
 			.from(categories)
-			.where(eq(categories.slug, cat))
-			.get();
-		if (!catRow?.id || catRow.status !== 'active') return paginated(c, [], page, limit, 0);
-		where.push(eq(products.categoryId, catRow.id));
+			.where(inArray(categories.slug, slugs))
+			.all();
+		const catIds = catRows.filter((row) => row.status === 'active').map((row) => row.id);
+		if (!catIds.length) return paginated(c, [], page, limit, 0);
+		where.push(inArray(products.categoryId, catIds));
 	}
 	if (minPrice !== undefined) where.push(sql`${products.price} >= ${minPrice}`);
 	if (maxPrice !== undefined) where.push(sql`${products.price} <= ${maxPrice}`);

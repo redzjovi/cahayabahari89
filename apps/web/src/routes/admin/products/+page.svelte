@@ -12,6 +12,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
+	import AdminMultiFacetedFilter from '$lib/components/admin/AdminMultiFacetedFilter.svelte';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
 	import AdminEmptyState from '$lib/components/admin/AdminEmptyState.svelte';
 	import AdminStatusBadge from '$lib/components/admin/AdminStatusBadge.svelte';
@@ -20,6 +21,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
@@ -42,11 +44,15 @@
 	let errorMsg = $state('');
 	let confirming = $state<ProductRow | null>(null);
 	let deleting = $state(false);
+	let selected = $state<number[]>([]);
+	let bulkConfirm = $state(false);
+	let bulkDeleting = $state(false);
+	let bulkError = $state('');
 	let fName = $state('');
 	let fSku = $state('');
 	let fNameDebounced = $state('');
 	let fSkuDebounced = $state('');
-	let fCat = $state('');
+	let fCat = $state<string[]>([]);
 	let fStatus = $state('all');
 	let authed = $state(false);
 
@@ -87,7 +93,7 @@
 		sp.set('status', fStatus);
 		if (fNameDebounced) sp.set('name', fNameDebounced);
 		if (fSkuDebounced) sp.set('sku', fSkuDebounced);
-		if (fCat) sp.set('cat', fCat);
+		if (fCat.length) sp.set('cat', fCat.join(','));
 		return `${page.url.pathname}?${sp.toString()}`;
 	}
 
@@ -117,7 +123,7 @@
 			p.set('status', params.status);
 			if (params.name) p.set('name', params.name as string);
 			if (params.sku) p.set('sku', params.sku as string);
-			if (params.cat) p.set('cat', params.cat as string);
+			if (params.cat.length) p.set('cat', params.cat.join(','));
 			return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 		}
 	}));
@@ -138,8 +144,16 @@
 	const isFetching = $derived(productsQuery.isFetching || catsQuery.isFetching);
 	const queryError = $derived(productsQuery.error || catsQuery.error ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
-	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fSku.trim() ? 1 : 0) + (fCat ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
-	const columnCount = $derived(1 + (canWrite ? 1 : 0) + (show.price ? 1 : 0) + (show.status ? 1 : 0) + (show.updated ? 1 : 0));
+	const activeFilterCount = $derived((fName.trim() ? 1 : 0) + (fSku.trim() ? 1 : 0) + (fCat.length ? 1 : 0) + (fStatus !== 'all' ? 1 : 0));
+	const allSelected = $derived(items.length > 0 && items.every((p) => selected.includes(p.id)));
+	const someSelected = $derived(selected.length > 0 && !allSelected);
+	const columnCount = $derived(1 + (canWrite ? 2 : 0) + (show.price ? 1 : 0) + (show.status ? 1 : 0) + (show.updated ? 1 : 0));
+
+	// A different filter/page means the old selection is no longer visible.
+	$effect(() => {
+		params;
+		selected = [];
+	});
 
 	function syncFromUrl() {
 		const sp = page.url.searchParams;
@@ -147,7 +161,7 @@
 		fSku = sp.get('sku') ?? '';
 		fNameDebounced = fName.trim();
 		fSkuDebounced = fSku.trim();
-		fCat = sp.get('cat') ?? '';
+		fCat = (sp.get('cat') ?? '').split(',').map((value) => value.trim()).filter(Boolean);
 		const status = sp.get('status');
 		fStatus = status === 'active' || status === 'draft' ? status : 'all';
 		const sort = sp.get('sort');
@@ -185,7 +199,7 @@
 					p.set('status', next.status);
 					if (next.name) p.set('name', next.name as string);
 					if (next.sku) p.set('sku', next.sku as string);
-					if (next.cat) p.set('cat', next.cat as string);
+					if (next.cat.length) p.set('cat', next.cat.join(','));
 					return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 				}
 			});
@@ -218,6 +232,7 @@
 				return;
 			}
 			confirming = null;
+			selected = selected.filter((id) => id !== (items.find((item) => item.slug === slug)?.id ?? -1));
 			toast.success(t().admin.saved);
 			queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
 			queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -228,8 +243,46 @@
 		}
 	}
 
-	async function applyFilters(replace = false) {
-		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
+	function toggleAll(checked: boolean) {
+		selected = checked ? items.map((item) => item.id) : [];
+	}
+
+	function toggleOne(id: number, checked: boolean) {
+		selected = checked ? [...selected, id] : selected.filter((item) => item !== id);
+	}
+
+	async function bulkRemove() {
+		bulkError = '';
+		bulkDeleting = true;
+		const targets = items.filter((item) => selected.includes(item.id));
+		const remaining = new Set(selected);
+		const failures: string[] = [];
+		try {
+			for (const product of targets) {
+				try {
+					const res = await adminSession.api(`/api/admin/products/${product.slug}`, { method: 'DELETE' });
+					if (res.ok) remaining.delete(product.id);
+					else failures.push(product.name);
+				} catch {
+					failures.push(product.name);
+				}
+			}
+			selected = [...remaining];
+			if (failures.length) {
+				bulkError = `${t().admin.bulkDeleteFailed} ${failures.join(', ')}`;
+				return;
+			}
+			bulkConfirm = false;
+			selected = [];
+			toast.success(t().admin.saved);
+			queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+			queryClient.invalidateQueries({ queryKey: ['products'] });
+		} finally {
+			bulkDeleting = false;
+		}
+	}
+
+	async function applyFilters(replace = false) {		if (textDebounce) { clearTimeout(textDebounce); textDebounce = null; }
 		fNameDebounced = fName.trim();
 		fSkuDebounced = fSku.trim();
 		await goto(currentSearchHref(), { replaceState: replace, noScroll: true, keepFocus: true });
@@ -268,13 +321,8 @@
 		const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return value;
-		return d.toLocaleString(locale.current === 'id' ? 'id-ID' : 'en-US', {
-			year: 'numeric',
-			month: 'short',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 	}
 
 	async function setPage(p: number) {
@@ -295,7 +343,7 @@
 		fSku = '';
 		fNameDebounced = '';
 		fSkuDebounced = '';
-		fCat = '';
+		fCat = [];
 		fStatus = 'all';
 		currentPage = 1;
 		void applyFilters();
@@ -314,7 +362,7 @@
 
 <svelte:head><title>{t().admin.productsTitle} — Admin</title></svelte:head>
 
-<div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6">
+<div class="w-full space-y-4 px-4 py-6 lg:px-8">
 	<AdminPageHeader title={t().admin.productsTitle}>
 		{#if canWrite}
 			<Button href={localize('/admin/products/new', locale.current)}>
@@ -349,13 +397,12 @@
 					class="h-8 w-full sm:w-28"
 				/>
 				<div class="flex flex-wrap gap-2">
-					<AdminFacetedFilter
+					<AdminMultiFacetedFilter
 						title={t().admin.categoryCol}
-						value={fCat}
-						allLabel={t().admin.allCategories}
+						values={fCat}
 						options={cats.map((c) => ({ value: c.slug, label: c.name }))}
-						onChange={(value) => {
-							fCat = value;
+						onChange={(values) => {
+							fCat = values;
 							currentPage = 1;
 							void applyFilters();
 						}}
@@ -405,7 +452,7 @@
 					</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => toggleColumn('price')} class="gap-2">
 						<span class="flex size-4 items-center justify-center">{#if show.price}<Check class="size-4" />{/if}</span>
-						{t().admin.priceIdr}
+						{t().admin.price}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => toggleColumn('status')} class="gap-2">
 						<span class="flex size-4 items-center justify-center">{#if show.status}<Check class="size-4" />{/if}</span>
@@ -419,11 +466,41 @@
 			</DropdownMenu.Root>
 		</div>
 
+		{#if canWrite && selected.length > 0}
+			<div class="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-band/50 px-3 py-2">
+				<span class="text-sm font-medium">{selected.length} {t().admin.selected}</span>
+				<div class="flex items-center gap-2">
+					<Button
+						variant="destructive"
+						size="sm"
+						onclick={() => {
+							bulkError = '';
+							bulkConfirm = true;
+						}}
+					>
+						<Trash2 class="size-4" />
+						{t().admin.deleteSelected}
+					</Button>
+					<Button variant="ghost" size="sm" onclick={() => (selected = [])}>{t().admin.clear}</Button>
+				</div>
+			</div>
+		{/if}
+
 		<div class="overflow-hidden rounded-md border">
 			<div class="overflow-x-auto">
 				<Table.Root class="min-w-[760px]">
 					<Table.Header>
 						<Table.Row>
+							{#if canWrite}
+								<Table.Head class="w-10 pr-0">
+									<Checkbox
+										checked={allSelected}
+										indeterminate={someSelected}
+										onCheckedChange={(checked) => toggleAll(checked === true)}
+										aria-label={t().admin.selectAll}
+									/>
+								</Table.Head>
+							{/if}
 							<Table.Head aria-sort={ariaSort('name')}>
 								<button
 									type="button"
@@ -440,10 +517,10 @@
 									<button
 										type="button"
 										onclick={() => toggleSort('price')}
-										aria-label={sortLabel('price', t().admin.priceIdr)}
+										aria-label={sortLabel('price', t().admin.price)}
 										class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'price' ? 'text-foreground' : ''}"
 									>
-										{t().admin.priceIdr}
+										{t().admin.price}
 										<span class="text-[10px] {sortKey === 'price' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('price')}</span>
 									</button>
 								</Table.Head>
@@ -491,6 +568,15 @@
 						{:else}
 							{#each items as p (p.id)}
 								<Table.Row>
+									{#if canWrite}
+										<Table.Cell class="pr-0">
+											<Checkbox
+												checked={selected.includes(p.id)}
+												onCheckedChange={(checked) => toggleOne(p.id, checked === true)}
+												aria-label={p.name}
+											/>
+										</Table.Cell>
+									{/if}
 									<Table.Cell>
 										<span class="flex items-center gap-3">
 											{#if p.image?.url}
@@ -590,4 +676,21 @@
 		}
 	}}
 	onConfirm={() => confirming && void remove(confirming.slug)}
+/>
+
+<AdminConfirmDialog
+	open={bulkConfirm}
+	title={t().admin.confirmDeleteProducts}
+	description={`${selected.length} ${t().admin.selected}`}
+	confirmLabel={t().admin.yesDelete}
+	cancelLabel={t().admin.cancel}
+	busy={bulkDeleting}
+	error={bulkError}
+	onOpenChange={(open) => {
+		if (!open) {
+			bulkConfirm = false;
+			bulkError = '';
+		}
+	}}
+	onConfirm={() => void bulkRemove()}
 />

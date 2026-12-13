@@ -199,6 +199,9 @@
 }
 
 @layer base {
+	[data-theme="admin"] * {
+		border-color: var(--line);
+	}
 	body {
 		@apply bg-bg font-sans text-ink antialiased;
 	}
