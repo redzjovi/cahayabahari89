@@ -7,7 +7,8 @@ export const rolesSortSchema = z
 
 export const rolesFilterSchema = z.object({
 	slug: z.string().trim().min(1).max(100).optional(),
-	name: z.string().trim().min(1).max(100).optional()
+	name: z.string().trim().min(1).max(100).optional(),
+	permissions: z.string().trim().min(1).max(2000).optional()
 });
 
 export const storeRoleSchema = z.object({

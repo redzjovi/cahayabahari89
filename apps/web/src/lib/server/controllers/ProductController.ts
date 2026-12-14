@@ -9,7 +9,7 @@ import { imageUrl } from '../services/products';
 
 /** Public product list with filter/pagination (showcase). */
 export async function list(c: Context<Env>) {
-	const { q, name, sku, cat, minPrice, maxPrice, sort, status, page, limit } = c.req.valid('query' as never) as ProductsQuery;
+	const { q, name, sku, cat, cats, minPrice, maxPrice, sort, status, page, limit } = c.req.valid('query' as never) as ProductsQuery;
 	if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
 		return fail(c, 400, 'minPrice must not exceed maxPrice');
 	}
@@ -22,9 +22,10 @@ export async function list(c: Context<Env>) {
 	if (q) where.push(like(products.name, `%${q}%`));
 	if (name) where.push(like(products.name, `%${name}%`));
 	if (sku) where.push(like(products.sku, `%${sku}%`));
-	if (cat) {
+	const catFilter = cats ?? cat;
+	if (catFilter) {
 		// Accept one slug or a comma-separated list; draft categories are ignored.
-		const slugs = cat.split(',').map((slug) => slug.trim()).filter(Boolean);
+		const slugs = catFilter.split(',').map((slug) => slug.trim()).filter(Boolean);
 		const catRows = await db
 			.select({ id: categories.id, status: categories.status })
 			.from(categories)

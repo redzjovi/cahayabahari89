@@ -92,7 +92,7 @@
 		sp.set('status', fStatus);
 		if (fNameDebounced) sp.set('name', fNameDebounced);
 		if (fSkuDebounced) sp.set('sku', fSkuDebounced);
-		if (fCat.length) sp.set('cat', fCat.join(','));
+		if (fCat.length) sp.set('cats', fCat.join(','));
 		return `${page.url.pathname}?${sp.toString()}`;
 	}
 
@@ -104,7 +104,7 @@
 		sort: currentSortApi(),
 		name: fNameDebounced,
 		sku: fSkuDebounced,
-		cat: fCat,
+		cats: fCat,
 		status: fStatus
 	});
 
@@ -122,7 +122,7 @@
 			p.set('status', params.status);
 			if (params.name) p.set('name', params.name as string);
 			if (params.sku) p.set('sku', params.sku as string);
-			if (params.cat.length) p.set('cat', params.cat.join(','));
+			if (params.cats.length) p.set('cats', params.cats.join(','));
 			return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 		}
 	}));
@@ -160,7 +160,7 @@
 		fSku = sp.get('sku') ?? '';
 		fNameDebounced = fName.trim();
 		fSkuDebounced = fSku.trim();
-		fCat = (sp.get('cat') ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+		fCat = (sp.get('cats') ?? '').split(',').map((value) => value.trim()).filter(Boolean);
 		const status = sp.get('status');
 		fStatus = status === 'active' || status === 'draft' ? status : 'all';
 		const sort = sp.get('sort');
@@ -198,7 +198,7 @@
 					p.set('status', next.status);
 					if (next.name) p.set('name', next.name as string);
 					if (next.sku) p.set('sku', next.sku as string);
-					if (next.cat.length) p.set('cat', next.cat.join(','));
+					if (next.cats.length) p.set('cats', next.cats.join(','));
 					return fetchJson<{ data: ProductRow[]; meta: { total: number } }>(`/api/products?${p.toString()}`, { signal });
 				}
 			});

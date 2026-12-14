@@ -154,7 +154,7 @@
 			sort: 'reviewed_desc'
 		});
 		p.set('productId', selectedProducts.join(','));
-		if (selectedSources.length) p.set('source', selectedSources.join(','));
+		if (selectedSources.length) p.set('sources', selectedSources.join(','));
 
 		try {
 			const data = await fetchJson<{ data: AdminReview[]; meta: { total: number; page: number } }>(

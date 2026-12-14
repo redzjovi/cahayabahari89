@@ -8,7 +8,7 @@ import type { ReviewsQuery, StoreReview, UpdateReview, BulkReview } from '../../
 
 /** Admin list reviews (RBAC: reviews.read). */
 export async function index(c: Context<Env>) {
-	const { status, source, rating, productId, author, body, from, to, sort, page, limit } = c.req.valid(
+	const { status, sources, ratings, productId, author, body, from, to, sort, page, limit } = c.req.valid(
 		'query' as never
 	) as ReviewsQuery;
 	if (from && to && from > to) return fail(c, 400, 'from must not exceed to');
@@ -16,8 +16,8 @@ export async function index(c: Context<Env>) {
 
 	const where = [];
 	if (status !== 'all') where.push(eq(reviews.status, status));
-	if (source?.length) where.push(inArray(reviews.source, source));
-	if (rating?.length) where.push(inArray(reviews.rating, rating));
+	if (sources?.length) where.push(inArray(reviews.source, sources));
+	if (ratings?.length) where.push(inArray(reviews.rating, ratings));
 	if (productId?.length) where.push(inArray(reviews.productId, productId));
 	if (author) where.push(like(reviews.authorName, `%${author}%`));
 	if (body) where.push(like(reviews.body, `%${body}%`));

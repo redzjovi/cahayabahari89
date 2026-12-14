@@ -10,6 +10,7 @@
 	import { qk } from '$lib/queries/keys';
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
 	import AdminTableToolbar from '$lib/components/admin/AdminTableToolbar.svelte';
+	import AdminFacetedFilter from '$lib/components/admin/AdminFacetedFilter.svelte';
 	import AdminViewOptions from '$lib/components/admin/AdminViewOptions.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import AdminPagination from '$lib/components/admin/AdminPagination.svelte';
@@ -38,6 +39,8 @@
 	let fName = $state('');
 	let fSlugDebounced = $state('');
 	let fNameDebounced = $state('');
+	let fPermissions = $state<string[]>([]);
+	let expanded = $state<Record<number, boolean>>({});
 	type SortKey = 'slug' | 'name' | 'users' | 'permissions';
 	const SORT_API: Record<SortKey, { asc: string; desc: string; default: 'asc' | 'desc' }> = {
 		slug: { asc: 'slug_asc', desc: 'slug_desc', default: 'asc' },
@@ -64,7 +67,8 @@
 		limit: pageSize,
 		sort: SORT_API[sortKey][sortDir],
 		slug: fSlugDebounced,
-		name: fNameDebounced
+		name: fNameDebounced,
+		permissions: fPermissions.join(',')
 	});
 	const rolesQuery = createQuery(() => ({
 		queryKey: qk.roles(params),
@@ -75,10 +79,18 @@
 			const p=new URLSearchParams(); p.set('page',String(params.page)); p.set('limit',String(params.limit)); p.set('sort',params.sort);
 			if (params.slug) p.set('slug', params.slug);
 			if (params.name) p.set('name', params.name);
+			if (params.permissions) p.set('permissions', params.permissions);
 			return fetchJson<{ data: RoleRow[]; meta: { total: number } }>(`/api/admin/roles?${p.toString()}`, { signal });
 		}
 	}));
 	const items=$derived(rolesQuery.data?.data??[]);
+	const permissionsQuery = createQuery(() => ({
+		queryKey: qk.perms({ page: 1, limit: 100, sort: 'slug_asc' }),
+		enabled: authed && canView,
+		staleTime: 5 * 60_000,
+		queryFn: async ({ signal }) => fetchJson<{ data: { slug: string; name: string }[] }>('/api/admin/permissions?page=1&limit=100&sort=slug_asc', { signal })
+	}));
+	const permissionOptions = $derived((permissionsQuery.data?.data ?? []).map((permission) => ({ value: permission.slug, label: permission.slug })));
 	const total=$derived(rolesQuery.data?.meta.total??0);
 	const pageCount=$derived(Math.max(1,Math.ceil(total/pageSize)));
 	const loading=$derived(rolesQuery.isPending);
@@ -86,15 +98,15 @@
 	const queryError=$derived(rolesQuery.error? t().admin.loadFail:'');
 	const displayError=$derived(errorMsg||queryError);
 	$effect(()=>{ params; selected=[]; });
-	$effect(()=>{ if(!rolesQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(buildSearch({page:1,limit:pageSize})); }});
-	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; fSlug=readStringParam('slug')??''; fName=readStringParam('name')??''; fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); const sp=readStringParam('sort'); const mapped=sp?SORT_FROM_API[sp]:null; if(mapped){sortKey=mapped.key; sortDir=mapped.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
-	function searchFor(page:number){ return buildSearch({ page, limit:pageSize, sort:SORT_API[sortKey][sortDir], slug:fSlugDebounced, name:fNameDebounced }); }
+	$effect(()=>{ if(!rolesQuery.isPending && items.length===0 && currentPage>1 && total>0){ currentPage=1; void gotoSamePage(searchFor(1)); }});
+	onMount(async()=>{ adminSession.init(); authed=await adminSession.refresh(); if(!authed) return; fSlug=readStringParam('slug')??''; fName=readStringParam('name')??''; fPermissions=(readStringParam('permissions')??'').split(',').map((value)=>value.trim()).filter(Boolean); fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); const sp=readStringParam('sort'); const mapped=sp?SORT_FROM_API[sp]:null; if(mapped){sortKey=mapped.key; sortDir=mapped.dir;} currentPage=readIntParam('page',1); pageSize=(readIntParam('limit',10,[...PAGE_SIZES]) as 10|25|50|100); });
+	function searchFor(page:number){ return buildSearch({ page, limit:pageSize, sort:SORT_API[sortKey][sortDir], slug:fSlugDebounced, name:fNameDebounced, permissions:fPermissions.join(',') }); }
 	function currentSortApi(){ return SORT_API[sortKey][sortDir]; }
-	$effect(()=>{ if(currentPage<pageCount && authed && canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey:qk.roles(next), staleTime:30_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort); if(next.slug) p.set('slug',next.slug); if(next.name) p.set('name',next.name); return fetchJson<{data:RoleRow[];meta:{total:number}}>(`/api/admin/roles?${p.toString()}`,{signal}); }}); } });
+	$effect(()=>{ if(currentPage<pageCount && authed && canView){ const next={...params,page:currentPage+1}; queryClient.prefetchQuery({ queryKey:qk.roles(next), staleTime:30_000, queryFn: async({signal})=>{ const p=new URLSearchParams(); p.set('page',String(next.page)); p.set('limit',String(next.limit)); p.set('sort',next.sort); if(next.slug) p.set('slug',next.slug); if(next.name) p.set('name',next.name); if(next.permissions) p.set('permissions',next.permissions); return fetchJson<{data:RoleRow[];meta:{total:number}}>(`/api/admin/roles?${p.toString()}`,{signal}); }}); } });
 	let textDebounce: ReturnType<typeof setTimeout> | null = null;
 	function onSearchInput(){ if(textDebounce) clearTimeout(textDebounce); textDebounce=setTimeout(()=>applyFilters(),1000); }
 	function applyFilters(){ if(textDebounce){clearTimeout(textDebounce); textDebounce=null;} fSlugDebounced=fSlug.trim(); fNameDebounced=fName.trim(); currentPage=1; void gotoSamePage(searchFor(1)); }
-	function resetFilters(){ fSlug=''; fName=''; fSlugDebounced=''; fNameDebounced=''; currentPage=1; void gotoSamePage(searchFor(1)); }
+	function resetFilters(){ fSlug=''; fName=''; fSlugDebounced=''; fNameDebounced=''; fPermissions=[]; currentPage=1; void gotoSamePage(searchFor(1)); }
 	function toggleSort(key:SortKey){ if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else { sortKey=key; sortDir=SORT_API[key].default; } currentPage=1; void gotoSamePage(searchFor(1)); }
 	function ariaSort(key:SortKey):'ascending'|'descending'|'none'{ if(sortKey!==key) return 'none'; return sortDir==='asc'?'ascending':'descending'; }
 	function sortLabel(key:SortKey,col:string){ const raw=sortKey===key?(sortDir==='asc'?t().admin.sortedAsc:t().admin.sortedDesc):t().admin.sortBy; return raw.replace('{col}',col); }
@@ -127,9 +139,18 @@
 	{#if !canView}
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
-		<AdminTableToolbar isFiltered={fSlug.trim() !== '' || fName.trim() !== ''} onReset={resetFilters}>
+		<AdminTableToolbar isFiltered={fSlug.trim() !== '' || fName.trim() !== '' || fPermissions.length > 0} onReset={resetFilters}>
 			<Input bind:value={fSlug} oninput={onSearchInput} placeholder={t().admin.roleSlug} class="h-8 w-full sm:w-40" />
 			<Input bind:value={fName} oninput={onSearchInput} placeholder={t().admin.roleName} class="h-8 w-full sm:w-48" />
+			<AdminFacetedFilter
+				title={t().admin.permissionsTitle}
+				values={fPermissions}
+				options={permissionOptions}
+				onChange={(values) => {
+					fPermissions = values;
+					applyFilters();
+				}}
+			/>
 			{#snippet actions()}
 				<AdminViewOptions
 					columns={[
@@ -203,12 +224,18 @@
 									{#if show.users}<Table.Cell class="text-right text-muted-foreground">{r.users}</Table.Cell>{/if}
 									{#if show.permissions}
 										<Table.Cell>
-											<div class="flex max-w-[26rem] flex-wrap gap-1">
-												{#each r.permissions.slice(0, 4) as permission (permission)}
+											<div class="flex max-w-[26rem] flex-wrap items-center gap-1">
+												{#each (expanded[r.id] ? r.permissions : r.permissions.slice(0, 4)) as permission (permission)}
 													<span class="rounded-sm border px-1.5 py-0.5 text-xs text-muted-foreground">{permission}</span>
 												{/each}
 												{#if r.permissions.length > 4}
-													<span class="px-1 text-xs text-muted-foreground">+{r.permissions.length - 4}</span>
+													<button
+														type="button"
+														onclick={() => (expanded = { ...expanded, [r.id]: !expanded[r.id] })}
+														class="px-1 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+													>
+														{expanded[r.id] ? t().admin.collapse : `+${r.permissions.length - 4}`}
+													</button>
 												{/if}
 											</div>
 										</Table.Cell>

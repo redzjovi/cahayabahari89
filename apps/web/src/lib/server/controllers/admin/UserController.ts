@@ -9,14 +9,14 @@ import { hashPassword, revokeUserSessions } from '../../auth';
 import { resolveRoleIds, rolesOf } from '../../services/rbac';
 
 export async function index(c: Context<Env>) {
-	const { sort, page, limit, email, name, status, role, from, to } = c.req.valid('query' as never) as {
+	const { sort, page, limit, email, name, status, roles: roleParam, from, to } = c.req.valid('query' as never) as {
 		sort: 'created_desc' | 'created_asc' | 'email_asc' | 'email_desc' | 'name_asc' | 'name_desc' | 'status_asc' | 'status_desc';
 		page: number;
 		limit: number;
 		email?: string;
 		name?: string;
 		status?: 'active' | 'suspended';
-		role?: string;
+		roles?: string;
 		from?: string;
 		to?: string;
 	};
@@ -25,8 +25,8 @@ export async function index(c: Context<Env>) {
 	if (email) where.push(like(users.email, `%${email}%`));
 	if (name) where.push(like(users.name, `%${name}%`));
 	if (status) where.push(eq(users.status, status));
-	if (role) {
-		const roleSlugs = role.split(',').map((slug) => slug.trim()).filter(Boolean);
+	if (roleParam) {
+		const roleSlugs = roleParam.split(',').map((slug) => slug.trim()).filter(Boolean);
 		if (roleSlugs.length) {
 			const roleList = sql.join(roleSlugs.map((slug) => sql`${slug}`), sql`, `);
 			where.push(

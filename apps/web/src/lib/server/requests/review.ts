@@ -140,8 +140,8 @@ export const publicReviewsQuerySchema = paginationQuerySchema.extend({
 
 export const reviewsQuerySchema = paginationQuerySchema.extend({
 	status: z.preprocess(emptyToUndefined, z.enum(['all', 'draft', 'approved']).default('all')),
-	source: csvList(reviewSourceSchema),
-	rating: csvList(z.coerce.number().int().min(1).max(5)),
+	sources: csvList(reviewSourceSchema),
+	ratings: csvList(z.coerce.number().int().min(1).max(5)),
 	productId: csvList(z.coerce.number().int().positive()),
 	author: z.string().trim().optional(),
 	body: z.string().trim().optional(),

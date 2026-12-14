@@ -74,7 +74,7 @@
 			email: fEmailDebounced,
 			name: fNameDebounced,
 			status: fStatus,
-			role: fRole.join(','),
+			roles: fRole.join(','),
 			from,
 			to
 		});
@@ -90,7 +90,7 @@
 		email: fEmail.trim(),
 		name: fName.trim(),
 		status: fStatus,
-		role: fRole.join(','),
+		roles: fRole.join(','),
 		from,
 		to
 	});
@@ -108,7 +108,7 @@
 			if (params.email) p.set('email', params.email as string);
 			if (params.name) p.set('name', params.name as string);
 			if (params.status !== 'all') p.set('status', params.status as string);
-			if (params.role) p.set('role', params.role);
+			if (params.roles) p.set('roles', params.roles);
 			if (params.from) p.set('from', params.from);
 			if (params.to) p.set('to', params.to);
 			return fetchJson<{ data: UserRow[]; meta: { total: number } }>(`/api/admin/users?${p.toString()}`, { signal });
@@ -191,7 +191,7 @@
 					if (next.email) p.set('email', next.email as string);
 					if (next.name) p.set('name', next.name as string);
 					if (next.status !== 'all') p.set('status', next.status as string);
-					if (next.role) p.set('role', next.role);
+					if (next.roles) p.set('roles', next.roles);
 					if (next.from) p.set('from', next.from);
 					if (next.to) p.set('to', next.to);
 					return fetchJson<{ data: UserRow[]; meta: { total: number } }>(`/api/admin/users?${p.toString()}`, { signal });
@@ -213,7 +213,7 @@
 		fNameDebounced = fName.trim();
 		const statusParam = readStringParam('status', [...USERS_STATUS_VALUES]);
 		fStatus = (statusParam as 'active' | 'suspended') ?? 'all';
-		fRole = (readStringParam('role') ?? '').split(',').map((slug) => slug.trim()).filter(Boolean);
+		fRole = (readStringParam('roles') ?? '').split(',').map((slug) => slug.trim()).filter(Boolean);
 		from = readStringParam('from') ?? '';
 		to = readStringParam('to') ?? '';
 		const sortParam = readStringParam('sort');

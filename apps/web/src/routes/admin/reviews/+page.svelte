@@ -132,8 +132,8 @@
 		page: currentPage,
 		limit: pageSize,
 		status,
-		source: sources.join(','),
-		rating: ratings.join(','),
+		sources: sources.join(','),
+		ratings: ratings.join(','),
 		productId: productFilterId || undefined,
 		author: authorDebounced,
 		body: bodyDebounced,
@@ -153,8 +153,8 @@
 			p.set('limit', String(params.limit));
 			p.set('status', params.status);
 			p.set('sort', params.sort);
-			if (params.source) p.set('source', params.source);
-			if (params.rating) p.set('rating', params.rating);
+			if (params.sources) p.set('sources', params.sources);
+			if (params.ratings) p.set('ratings', params.ratings);
 			if (params.productId) p.set('productId', String(params.productId));
 			if (params.author) p.set('author', params.author);
 			if (params.body) p.set('body', params.body);
@@ -197,8 +197,8 @@
 	function hydrateFromUrl() {
 		const s = readStringParam('status', ['all', 'draft', 'approved']);
 		status = (s as 'all' | 'draft' | 'approved') ?? 'all';
-		sources = readList('source', SOURCE_VALUES) as SourceValue[];
-		ratings = readList('rating', RATING_VALUES).map(Number);
+		sources = readList('sources', SOURCE_VALUES) as SourceValue[];
+		ratings = readList('ratings', RATING_VALUES).map(Number);
 		author = readStringParam('author') ?? '';
 		authorDebounced = author.trim();
 		bodyText = readStringParam('body') ?? '';
@@ -267,8 +267,8 @@
 		void goto(
 			buildSearch({
 				status: status === 'all' ? undefined : status,
-				source: sources.join(',') || undefined,
-				rating: ratings.join(',') || undefined,
+				sources: sources.join(',') || undefined,
+				ratings: ratings.join(',') || undefined,
 				productId: productFilterId || undefined,
 				author: author.trim() || undefined,
 				body: bodyText.trim() || undefined,

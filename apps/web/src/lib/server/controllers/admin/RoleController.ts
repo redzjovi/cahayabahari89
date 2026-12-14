@@ -8,7 +8,7 @@ import type { StoreRole, UpdateRole } from '../../requests/role';
 import { resolvePermissionIds } from '../../services/rbac';
 
 export async function index(c: Context<Env>) {
-	const { page, limit, sort, slug, name } = c.req.valid('query' as never) as {
+	const { page, limit, sort, slug, name, permissions: permissionsParam } = c.req.valid('query' as never) as {
 		page: number;
 		limit: number;
 		sort:
@@ -22,11 +22,21 @@ export async function index(c: Context<Env>) {
 			| 'permissions_desc';
 		slug?: string;
 		name?: string;
+		permissions?: string;
 	};
 	const db = createDb(c.env.DB);
 	const where = [];
 	if (slug) where.push(like(roles.slug, `%${slug}%`));
 	if (name) where.push(like(roles.name, `%${name}%`));
+	if (permissionsParam) {
+		const permissionSlugs = permissionsParam.split(',').map((value) => value.trim()).filter(Boolean);
+		if (permissionSlugs.length) {
+			const permissionList = sql.join(permissionSlugs.map((value) => sql`${value}`), sql`, `);
+			where.push(
+				sql`${roles.id} IN (SELECT ${rolePermissions.roleId} FROM ${rolePermissions} INNER JOIN ${permissions} ON ${permissions.id} = ${rolePermissions.permissionId} WHERE ${permissions.slug} IN (${permissionList}))`
+			);
+		}
+	}
 	const clause = where.length ? and(...where) : undefined;
 	const total = (await db.select({ count: sql<number>`count(*)` }).from(roles).where(clause).get())?.count ?? 0;
 	const usersCount = sql`(SELECT count(*) FROM ${userRoles} WHERE ${userRoles.roleId} = ${roles.id})`;
