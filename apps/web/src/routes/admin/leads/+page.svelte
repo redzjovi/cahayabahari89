@@ -155,6 +155,10 @@
 		<AdminEmptyState title={t().admin.noAccess} />
 	{:else}
 		<AdminTableToolbar isFiltered={activeFilterCount > 0} onReset={resetFilters}>
+			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
+			<Input bind:value={fCompany} oninput={onFilterInput} placeholder={t().admin.companyCol} class="h-8 w-full sm:w-36" />
+			<Input bind:value={fMessage} oninput={onFilterInput} placeholder={t().admin.messageCol} class="h-8 w-full sm:w-44" />
 			<div class="w-full sm:w-56">
 				<DateRangePicker
 					{from}
@@ -167,21 +171,17 @@
 					}}
 				/>
 			</div>
-			<Input bind:value={fName} oninput={onFilterInput} placeholder={t().admin.searchName} class="h-8 w-full sm:w-36" />
-			<Input bind:value={fEmail} oninput={onFilterInput} placeholder={t().admin.searchEmail} class="h-8 w-full sm:w-44" />
-			<Input bind:value={fCompany} oninput={onFilterInput} placeholder={t().admin.companyCol} class="h-8 w-full sm:w-36" />
-			<Input bind:value={fMessage} oninput={onFilterInput} placeholder={t().admin.messageCol} class="h-8 w-full sm:w-44" />
 			{#if isFetching && !loading}
 				<span class="text-xs text-muted-foreground">{t().admin.updating}</span>
 			{/if}
 			{#snippet actions()}
 				<AdminViewOptions
 					columns={[
-						{ key: 'created', label: t().admin.createdAt },
 						{ key: 'name', label: t().admin.name },
 						{ key: 'email', label: t().admin.email },
 						{ key: 'company', label: t().admin.companyCol },
-						{ key: 'message', label: t().admin.messageCol }
+						{ key: 'message', label: t().admin.messageCol },
+						{ key: 'created', label: t().admin.createdAt }
 					]}
 					show={show}
 					onToggle={(key) => toggleColumn(key as keyof typeof show)}
@@ -197,14 +197,6 @@
 							<Table.Head class="w-10 pr-0">
 								<Checkbox checked={allSelected} indeterminate={someSelected} onCheckedChange={(checked) => toggleAll(checked === true)} aria-label={t().admin.selectAll} />
 							</Table.Head>
-							{#if show.created}
-								<Table.Head aria-sort={ariaSort('created')}>
-									<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
-										{t().admin.createdAt}
-										<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
-									</button>
-								</Table.Head>
-							{/if}
 							{#if show.name}
 								<Table.Head aria-sort={ariaSort('name')}>
 									<button type="button" onclick={() => toggleSort('name')} aria-label={sortLabel('name', t().admin.name)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'name' ? 'text-foreground' : ''}">
@@ -223,6 +215,14 @@
 							{/if}
 							{#if show.company}<Table.Head>{t().admin.companyCol}</Table.Head>{/if}
 							{#if show.message}<Table.Head>{t().admin.messageCol}</Table.Head>{/if}
+							{#if show.created}
+								<Table.Head aria-sort={ariaSort('created')}>
+									<button type="button" onclick={() => toggleSort('created')} aria-label={sortLabel('created', t().admin.createdAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'created' ? 'text-foreground' : ''}">
+										{t().admin.createdAt}
+										<span class="text-[10px] {sortKey === 'created' ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">{sortIndicator('created')}</span>
+									</button>
+								</Table.Head>
+							{/if}
 							<Table.Head class="w-12 text-right">{t().admin.actions}</Table.Head>
 						</Table.Row>
 					</Table.Header>
@@ -237,11 +237,11 @@
 									<Table.Cell class="pr-0">
 										<Checkbox checked={selected.includes(lead.id)} onCheckedChange={(checked) => toggleOne(lead.id, checked === true)} aria-label={lead.email} />
 									</Table.Cell>
-									{#if show.created}<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(lead.createdAt)}</Table.Cell>{/if}
 									{#if show.name}<Table.Cell class="font-medium">{lead.name}</Table.Cell>{/if}
 									{#if show.email}<Table.Cell>{lead.email}</Table.Cell>{/if}
 									{#if show.company}<Table.Cell>{lead.company ?? '—'}</Table.Cell>{/if}
 									{#if show.message}<Table.Cell class="max-w-xs truncate text-muted-foreground">{excerpt(lead.message)}</Table.Cell>{/if}
+									{#if show.created}<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(lead.createdAt)}</Table.Cell>{/if}
 									<Table.Cell class="text-right">
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger>

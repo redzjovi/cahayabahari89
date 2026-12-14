@@ -94,12 +94,12 @@
 					<dd class="text-sm">{lead.volume ?? '—'}</dd>
 				</div>
 				<div class="grid gap-1 px-5 py-3 sm:grid-cols-[160px_1fr] sm:gap-4">
-					<dt class="text-sm font-bold text-muted-foreground">{t().admin.createdAt}</dt>
-					<dd class="text-sm">{formatDateTime(lead.createdAt)}</dd>
-				</div>
-				<div class="grid gap-1 px-5 py-3 sm:grid-cols-[160px_1fr] sm:gap-4">
 					<dt class="text-sm font-bold text-muted-foreground">{t().admin.messageCol}</dt>
 					<dd class="whitespace-pre-wrap text-sm leading-relaxed">{lead.message}</dd>
+				</div>
+				<div class="grid gap-1 px-5 py-3 sm:grid-cols-[160px_1fr] sm:gap-4">
+					<dt class="text-sm font-bold text-muted-foreground">{t().admin.createdAt}</dt>
+					<dd class="text-sm">{formatDateTime(lead.createdAt)}</dd>
 				</div>
 			</dl>
 		{/if}
