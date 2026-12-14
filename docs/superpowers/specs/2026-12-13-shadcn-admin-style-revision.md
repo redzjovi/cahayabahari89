@@ -84,8 +84,13 @@ keep drag reorder alongside the checkbox column.
   API supports `company`, `message`, `from`, `to`.
 - Users: added a multi-select Role filter and a Created date-range picker; API
   supports comma-separated `role` slugs plus `from`, `to`.
-- Roles: added Slug/Name filters and server sorting on Slug, Name, Users and
-  Permissions (count subqueries); the table headers sort through the URL.
+- Roles: added Slug/Name filters, a multi-select Permissions filter
+  (`?permissions=a,b`), and server sorting on Slug, Name, Users and
+  Permissions. The Permissions column shows four chips plus `+N`; `+N` expands
+  the row and Collapse shrinks it.
+- Multi-value query params are plural: `roles` (users), `sources` and `ratings`
+  (reviews), `permissions` (roles), and `cats` (admin products). The public
+  `/api/products?cat=` single-category filter is unchanged for the storefront.
 
 ## Verification
 
