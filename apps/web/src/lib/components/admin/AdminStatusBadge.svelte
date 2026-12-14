@@ -8,7 +8,7 @@
 	}: {
 		status: string;
 		label: string;
-		tone?: 'success' | 'danger' | 'warning' | 'neutral';
+		tone?: 'success' | 'danger' | 'warning' | 'neutral' | 'info';
 	} = $props();
 
 	const resolved = $derived(
@@ -24,7 +24,8 @@
 		success: 'bg-emerald-500/10 text-emerald-700',
 		danger: 'bg-destructive/10 text-destructive',
 		warning: 'bg-amber-500/10 text-amber-700',
-		neutral: 'bg-band text-muted-foreground'
+		neutral: 'bg-band text-muted-foreground',
+		info: 'bg-sky-500/10 text-sky-700'
 	};
 </script>
 

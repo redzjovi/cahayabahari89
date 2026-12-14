@@ -5,7 +5,15 @@ import { validationHook } from '../http/response';
 import { paginationQuerySchema } from '../requests/common';
 import { productsQuerySchema, storeProductSchema, updateProductSchema } from '../requests/product';
 import { categoriesSortSchema, storeCategorySchema, updateCategorySchema, categoriesFilterSchema } from '../requests/category';
-import { contactSchema, leadsFilterSchema, leadsSortSchema } from '../requests/lead';
+import {
+	contactSchema,
+	leadsFilterSchema,
+	leadsSortSchema,
+	leadsViewSchema,
+	bulkLeadSchema,
+	bulkDeleteLeadSchema,
+	updateLeadSchema
+} from '../requests/lead';
 import { storeUserSchema, updateUserSchema, usersFilterSchema, usersSortSchema } from '../requests/user';
 import { setFeaturedSchema } from '../requests/featured';
 import { storeMenuSchema, updateMenuSchema } from '../requests/menu';
@@ -82,15 +90,24 @@ api.post('/admin/categories', auth, need('categories.write'), zValidator('json',
 api.patch('/admin/categories/:slug', auth, need('categories.write'), zValidator('json', updateCategorySchema, validationHook), AdminCategory.update);
 api.delete('/admin/categories/:slug', auth, need('categories.write'), AdminCategory.destroy);
 
-// ── Admin: leads (RBAC: leads.read) ──
+// ── Admin: leads (RBAC: leads.read / leads.write / leads.delete) ──
 api.get(
 	'/admin/leads',
 	auth,
 	need('leads.read'),
-	zValidator('query', paginationQuerySchema.extend({ sort: leadsSortSchema }).extend(leadsFilterSchema.shape), validationHook),
+	zValidator(
+		'query',
+		paginationQuerySchema
+			.extend({ sort: leadsSortSchema, view: leadsViewSchema })
+			.extend(leadsFilterSchema.shape),
+		validationHook
+	),
 	AdminLead.index
 );
 api.get('/admin/leads/:id', auth, need('leads.read'), AdminLead.show);
+api.patch('/admin/leads/:id', auth, need('leads.write'), zValidator('json', updateLeadSchema, validationHook), AdminLead.update);
+api.post('/admin/leads/bulk', auth, need('leads.write'), zValidator('json', bulkLeadSchema, validationHook), AdminLead.bulk);
+api.post('/admin/leads/bulk-delete', auth, need('leads.delete'), zValidator('json', bulkDeleteLeadSchema, validationHook), AdminLead.bulkDelete);
 
 // ── Admin: images (RBAC: images.write) ──
 api.post('/admin/images', auth, need('images.write'), AdminImage.store);

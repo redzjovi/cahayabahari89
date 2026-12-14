@@ -95,15 +95,26 @@ export const featuredProducts = sqliteTable('featured_products', {
 	sort: integer('sort').notNull().default(0)
 });
 
-export const leads = sqliteTable('leads', {
-	id: integer('id').primaryKey({ autoIncrement: true }),
-	name: text('name').notNull(),
-	email: text('email').notNull(),
-	company: text('company'),
-	volume: text('volume'),
-	message: text('message').notNull(),
-	createdAt: text('created_at').default(sql`(datetime('now'))`)
-});
+export const leads = sqliteTable(
+	'leads',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		name: text('name').notNull(),
+		email: text('email').notNull(),
+		company: text('company'),
+		volume: text('volume'),
+		message: text('message').notNull(),
+		status: text('status').notNull().default('new'), // new | read | contacted | won | lost
+		archivedAt: text('archived_at'),
+		deletedAt: text('deleted_at'),
+		createdAt: text('created_at').default(sql`(datetime('now'))`)
+	},
+	(table) => [
+		index('leads_status_idx').on(table.status),
+		index('leads_archived_idx').on(table.archivedAt),
+		index('leads_deleted_idx').on(table.deletedAt)
+	]
+);
 
 // ── CMS: menus + page content (ID is source of truth, EN falls back to ID) ──
 

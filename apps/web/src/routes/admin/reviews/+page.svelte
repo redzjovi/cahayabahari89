@@ -31,6 +31,10 @@
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import PanelRight from '@lucide/svelte/icons/panel-right';
+	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 
 	type ReviewRow = {
@@ -99,6 +103,7 @@
 	let bulkUpdating = $state(false);
 	let bulkError = $state('');
 	let busyId = $state<number | null>(null);
+	let detail = $state<ReviewRow | null>(null);
 
 	const pageSize = 20;
 	const canView = $derived(adminSession.can('reviews.read'));
@@ -107,7 +112,7 @@
 	const showCount = $derived(
 		[show.product, show.source, show.author, show.rating, show.body, show.reviewed, show.status].filter(Boolean).length
 	);
-	const colCount = $derived(showCount + (canWrite ? 2 : 0));
+	const colCount = $derived(showCount + (canWrite ? 2 : 0) - (detail && show.body ? 1 : 0));
 	function toggleColumn(key: keyof typeof show) { show = { ...show, [key]: !show[key] }; }
 	const dateInvalid = $derived(!!from && !!to && from > to);
 	const activeFilterCount = $derived(
@@ -165,6 +170,7 @@
 	}));
 
 	const items = $derived(reviewsQuery.data?.data ?? []);
+	const detailIndex = $derived(detail ? items.findIndex((row) => row.id === detail!.id) : -1);
 	const allSelected = $derived(items.length > 0 && items.every((row) => selected.includes(row.id)));
 	const someSelected = $derived(selected.length > 0 && !allSelected);
 	const total = $derived(reviewsQuery.data?.meta.total ?? 0);
@@ -173,6 +179,36 @@
 	const isFetching = $derived(reviewsQuery.isFetching);
 	const queryError = $derived(reviewsQuery.error && !dateInvalid ? t().admin.loadFail : '');
 	const displayError = $derived(errorMsg || queryError);
+
+	function openDetail(row: ReviewRow) {
+		detail = row;
+	}
+
+	function closeDetail() {
+		detail = null;
+	}
+
+	function stepDetail(dir: -1 | 1) {
+		if (detailIndex < 0 || items.length === 0) return;
+		detail = items[(detailIndex + dir + items.length) % items.length];
+	}
+
+	function onWindowKeydown(event: KeyboardEvent) {
+		if (!detail) return;
+		if (event.key === 'Escape') {
+			closeDetail();
+			return;
+		}
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input,textarea,select,[contenteditable="true"]')) return;
+		if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			stepDetail(1);
+		} else if (event.key === 'ArrowUp') {
+			event.preventDefault();
+			stepDetail(-1);
+		}
+	}
 
 	function readList(name: string, allowed: readonly string[]): string[] {
 		const raw = readStringParam(name);
@@ -228,6 +264,7 @@
 		lastHref = href;
 		hydrateFromUrl();
 		selected = [];
+		detail = null;
 	});
 
 	// Fill the product chip label after a URL refresh (we only carry the id).
@@ -398,6 +435,13 @@
 		return one.length > 80 ? one.slice(0, 80) + '…' : one;
 	}
 
+	function initials(name: string): string {
+		const parts = name.trim().split(/\s+/).filter(Boolean);
+		if (parts.length === 0) return '';
+		if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+	}
+
 	async function toggleVisibility(row: ReviewRow) {
 		if (busyId) return;
 		errorMsg = '';
@@ -412,6 +456,7 @@
 				errorMsg = t().admin.loadFail;
 				return;
 			}
+			if (detail?.id === row.id) detail = { ...detail, status: next };
 			toast.success(t().admin.saved);
 			queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] });
 		} catch {
@@ -434,6 +479,7 @@
 			}
 			confirming = null;
 			selected = selected.filter((id) => id !== row.id);
+			if (detail?.id === row.id) detail = null;
 			toast.success(t().admin.saved);
 			queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] });
 		} catch {
@@ -510,6 +556,7 @@
 </script>
 
 <svelte:head><title>{t().admin.reviewsTitle} — Admin</title></svelte:head>
+<svelte:window onkeydown={onWindowKeydown} />
 
 <section class="w-full space-y-4 px-4 py-6 lg:px-8" class:pb-24={selected.length > 0}>
 	<AdminPageHeader title={t().admin.reviewsTitle}>
@@ -549,8 +596,6 @@
 					{/if}
 				{/if}
 			</div>
-			<Input bind:value={author} oninput={onTextInput} placeholder={t().admin.reviewAuthor} class="h-8 w-full sm:w-32" />
-			<Input bind:value={bodyText} oninput={onTextInput} placeholder={t().admin.reviewBody} class="h-8 w-full sm:w-40" />
 			<AdminFacetedFilter
 				title={t().admin.reviewSource}
 				values={sources}
@@ -560,6 +605,7 @@
 					applyFilters();
 				}}
 			/>
+			<Input bind:value={author} oninput={onTextInput} placeholder={t().admin.reviewAuthor} class="h-8 w-full sm:w-32" />
 			<AdminFacetedFilter
 				title={t().admin.reviewRating}
 				values={ratings.map(String)}
@@ -569,6 +615,19 @@
 					applyFilters();
 				}}
 			/>
+			<Input bind:value={bodyText} oninput={onTextInput} placeholder={t().admin.reviewBody} class="h-8 w-full sm:w-40" />
+			<div class="w-full sm:w-56">
+				<DateRangePicker
+					{from}
+					{to}
+					locale={locale.current}
+					onChange={(f, value) => {
+						from = f;
+						to = value;
+						applyFilters();
+					}}
+				/>
+			</div>
 			<AdminFacetedFilter
 				title={t().admin.reviewStatus}
 				values={status === 'all' ? [] : [status]}
@@ -582,18 +641,6 @@
 					applyFilters();
 				}}
 			/>
-			<div class="w-full sm:w-56">
-				<DateRangePicker
-					{from}
-					{to}
-					locale={locale.current}
-					onChange={(f, value) => {
-						from = f;
-						to = value;
-						applyFilters();
-					}}
-				/>
-			</div>
 			{#if dateInvalid}
 				<span class="text-xs font-medium text-destructive">{t().admin.dateRangeInvalid}</span>
 			{:else if !loading}
@@ -620,8 +667,9 @@
 		</AdminTableToolbar>
 
 		<div class="overflow-hidden rounded-md border">
-			<div class="overflow-x-auto">
-				<Table.Root class="min-w-[1100px]">
+			<div class="flex items-stretch">
+				<div class="min-w-0 flex-1 overflow-x-auto">
+					<Table.Root class={detail ? 'min-w-[820px]' : 'min-w-[1100px]'}>
 					<Table.Header>
 						<Table.Row>
 							{#if canWrite}
@@ -654,7 +702,7 @@
 									</button>
 								</Table.Head>
 							{/if}
-							{#if show.body}<Table.Head>{t().admin.reviewBody}</Table.Head>{/if}
+							{#if show.body && !detail}<Table.Head>{t().admin.reviewBody}</Table.Head>{/if}
 							{#if show.reviewed}
 								<Table.Head aria-sort={ariaSort('reviewed')}>
 									<button type="button" onclick={() => toggleSort('reviewed')} aria-label={sortLabel('reviewed', t().admin.reviewedAt)} class="inline-flex items-center gap-1.5 font-medium transition hover:text-foreground {sortKey === 'reviewed' ? 'text-foreground' : ''}">
@@ -681,7 +729,15 @@
 							<Table.Row><Table.Cell colspan={colCount} class="h-24 text-center text-muted-foreground">{t().admin.noResults}</Table.Cell></Table.Row>
 						{:else}
 							{#each items as r (r.id)}
-								<Table.Row>
+								<Table.Row
+									class="cursor-pointer"
+									data-state={detail?.id === r.id ? 'selected' : undefined}
+									onclick={(event) => {
+										const target = event.target as HTMLElement;
+										if (target.closest('a,button,[role="checkbox"]')) return;
+										openDetail(r);
+									}}
+								>
 									{#if canWrite}
 										<Table.Cell class="pr-0">
 											<Checkbox checked={selected.includes(r.id)} onCheckedChange={(checked) => toggleOne(r.id, checked === true)} aria-label={r.authorName} />
@@ -703,7 +759,24 @@
 									{/if}
 									{#if show.author}<Table.Cell class="font-medium">{r.authorName}</Table.Cell>{/if}
 									{#if show.rating}<Table.Cell class="text-right whitespace-nowrap text-amber-500">{stars(r.rating)}</Table.Cell>{/if}
-									{#if show.body}<Table.Cell class="max-w-xs text-muted-foreground">{excerpt(r.body)}</Table.Cell>{/if}
+									{#if show.body && !detail}
+										<Table.Cell class="max-w-xs text-muted-foreground">
+											<div class="flex items-center gap-2">
+												<span class="min-w-0 flex-1 truncate">{excerpt(r.body)}</span>
+												<button
+													type="button"
+													class="shrink-0 text-xs font-medium text-primary hover:underline"
+													onclick={(event) => {
+														event.stopPropagation();
+														openDetail(r);
+													}}
+													aria-label={`${t().admin.view}: ${r.authorName}`}
+												>
+													{t().admin.view}
+												</button>
+											</div>
+										</Table.Cell>
+									{/if}
 									{#if show.reviewed}<Table.Cell class="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(r.reviewedAt ?? r.createdAt)}</Table.Cell>{/if}
 									{#if show.status}
 										<Table.Cell class="whitespace-nowrap">
@@ -721,6 +794,10 @@
 													{/snippet}
 												</DropdownMenu.Trigger>
 												<DropdownMenu.Content align="end">
+													<DropdownMenu.Item onSelect={() => openDetail(r)}>
+														<PanelRight class="size-4" />
+														{t().admin.view}
+													</DropdownMenu.Item>
 													<DropdownMenu.Item onSelect={() => goto(localize(`/admin/reviews/${r.id}/edit`, locale.current))}>
 														<Pencil class="size-4" />
 														{t().admin.editItem}
@@ -742,6 +819,106 @@
 						{/if}
 					</Table.Body>
 				</Table.Root>
+				</div>
+
+				{#if detail}
+					<button
+						type="button"
+						class="fixed inset-0 z-40 bg-black/30 lg:hidden"
+						onclick={closeDetail}
+						aria-label={t().admin.close}
+					></button>
+					<aside
+						class="fixed inset-y-0 right-0 z-50 flex w-[420px] max-w-[92vw] flex-col border-l bg-background shadow-xl lg:static lg:z-auto lg:w-[380px] lg:shrink-0 lg:shadow-none"
+						aria-label={t().admin.reviewDetails}
+					>
+						<header class="flex items-start justify-between gap-3 border-b p-4">
+							<div class="min-w-0">
+								<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+									{t().admin.reviewSource}: {sourceLabel(detail.source)}
+								</p>
+								<h3 class="mt-1 text-base leading-tight font-semibold">{detail.productName}</h3>
+							</div>
+							<Button variant="ghost" size="icon-sm" onclick={closeDetail} aria-label={t().admin.close}>
+								<X class="size-4" />
+							</Button>
+						</header>
+
+						<div class="flex-1 space-y-4 overflow-auto p-4">
+							<div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+								<span class="text-amber-500">{stars(detail.rating)}</span>
+								<AdminStatusBadge
+									status={detail.status}
+									label={detail.status === 'approved' ? t().admin.approved : t().admin.draft}
+									tone={detail.status === 'approved' ? 'success' : 'warning'}
+								/>
+								<span>{fmtDate(detail.reviewedAt ?? detail.createdAt)}</span>
+							</div>
+
+							<div class="flex items-center gap-2.5">
+								<div class="flex size-9 items-center justify-center rounded-full bg-band text-xs font-bold text-muted-foreground">
+									{initials(detail.authorName)}
+								</div>
+								<div class="min-w-0">
+									<p class="truncate text-sm font-medium">{detail.authorName}</p>
+									{#if detail.sourceUrl && detail.source !== 'manual'}
+										<a href={detail.sourceUrl} target="_blank" rel="noreferrer" class="text-xs text-primary hover:underline">
+											{t().admin.reviewSourceUrl} ↗
+										</a>
+									{:else}
+										<p class="text-xs text-muted-foreground">{sourceLabel(detail.source)}</p>
+									{/if}
+								</div>
+							</div>
+
+							<p class="border-t pt-4 text-sm leading-relaxed whitespace-pre-line text-foreground/90">{detail.body}</p>
+						</div>
+
+						<div class="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
+							<Button variant="outline" size="icon-sm" class="size-7" onclick={() => stepDetail(-1)} aria-label={t().admin.prev}>
+								<ChevronLeft class="size-4" />
+							</Button>
+							<Button variant="outline" size="icon-sm" class="size-7" onclick={() => stepDetail(1)} aria-label={t().admin.next}>
+								<ChevronRight class="size-4" />
+							</Button>
+							<span class="ms-auto">{detailIndex + 1} {t().admin.of} {items.length}</span>
+						</div>
+
+						{#if canWrite}
+							<div class="flex items-center gap-2 border-t p-4">
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={busyId === detail.id}
+									onclick={() => void toggleVisibility(detail!)}
+								>
+									{#if detail.status === 'approved'}<EyeOff class="size-4" />{:else}<Eye class="size-4" />{/if}
+									{detail.status === 'approved' ? t().admin.hideReview : t().admin.showReview}
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={() => goto(localize(`/admin/reviews/${detail!.id}/edit`, locale.current))}
+								>
+									<Pencil class="size-4" />
+									{t().admin.editItem}
+								</Button>
+								<Button
+									variant="destructive"
+									size="sm"
+									class="ms-auto"
+									onclick={() => {
+										errorMsg = '';
+										confirming = detail!;
+									}}
+								>
+									<Trash2 class="size-4" />
+									{t().admin.delete}
+								</Button>
+							</div>
+						{/if}
+					</aside>
+				{/if}
 			</div>
 		</div>
 

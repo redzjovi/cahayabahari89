@@ -113,6 +113,20 @@
       "when": 1796986167807,
       "tag": "0016_product_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797229189218,
+      "tag": "0017_lead_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797230774936,
+      "tag": "0018_lead_archive_trash",
+      "breakpoints": true
     }
   ]
 }
