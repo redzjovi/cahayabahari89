@@ -1,6 +1,6 @@
 <script lang="ts">
 	import AdminPageHeader from '$lib/components/admin/AdminPageHeader.svelte';
-	import { t, locale } from '$lib/locale.svelte';
+	import { t } from '$lib/locale.svelte';
 	import { localize } from '$lib/routes';
 	import { adminSession } from '$lib/admin-session.svelte';
 	import { page } from '$app/state';
@@ -25,13 +25,8 @@
 		const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return value;
-		return d.toLocaleString(locale.current === 'id' ? 'id-ID' : 'en-US', {
-			year: 'numeric',
-			month: 'short',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 	}
 
 	onMount(async () => {
